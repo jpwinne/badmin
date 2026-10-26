@@ -17,32 +17,23 @@
 
             @if (row.selected && row.needsInput) {
               <div class="row-rankings">
-                <select
-                  [value]="row.single ?? ''"
-                  (change)="setField(i, 'single', +$any($event.target).value)"
-                >
-                  <option value="" disabled>single</option>
+                <select (change)="setField(i, 'single', +$any($event.target).value)">
+                  <option value="" disabled [selected]="row.single == null">single</option>
                   @for (r of rankingOptions; track r) {
-                    <option [value]="r">{{ r }}</option>
+                    <option [value]="r" [selected]="r === row.single">{{ r }}</option>
                   }
                 </select>
-                <select
-                  [value]="row.double ?? ''"
-                  (change)="setField(i, 'double', +$any($event.target).value)"
-                >
-                  <option value="" disabled>double</option>
+                <select (change)="setField(i, 'double', +$any($event.target).value)">
+                  <option value="" disabled [selected]="row.double == null">double</option>
                   @for (r of rankingOptions; track r) {
-                    <option [value]="r">{{ r }}</option>
+                    <option [value]="r" [selected]="r === row.double">{{ r }}</option>
                   }
                 </select>
                 @if (isMixed) {
-                  <select
-                    [value]="row.mixed ?? ''"
-                    (change)="setField(i, 'mixed', +$any($event.target).value)"
-                  >
-                    <option value="" disabled>mixed</option>
+                  <select (change)="setField(i, 'mixed', +$any($event.target).value)">
+                    <option value="" disabled [selected]="row.mixed == null">mixed</option>
                     @for (r of rankingOptions; track r) {
-                      <option [value]="r">{{ r }}</option>
+                      <option [value]="r" [selected]="r === row.mixed">{{ r }}</option>
                     }
                   </select>
                 }

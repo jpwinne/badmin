@@ -18,7 +18,7 @@ describe('validateTeamRoster (S1 / S2.7)', () => {
     expect(validateTeamRoster('men', players(3, 'male'))).toEqual([]);
   });
 
-  it('requires at least 2 women specifically, on top of the 3-player total minimum', () => {
+  it('requires at least 3 women specifically, on top of the 3-player total minimum', () => {
     expect(validateTeamRoster('women', players(1, 'female')).length).toBeGreaterThan(0);
     // 2 women alone fails the general "3 players total" rule (S2.7) since no men are allowed.
     expect(validateTeamRoster('women', players(2, 'female')).length).toBeGreaterThan(0);

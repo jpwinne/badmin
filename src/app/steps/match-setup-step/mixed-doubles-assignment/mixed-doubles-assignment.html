@@ -7,17 +7,17 @@
           <em> (optional)</em>
         }
       </span>
-      <select [value]="pair.maleId ?? ''" (change)="setMale($index, $any($event.target).value)">
-        <option value="">-- male --</option>
+      <select (change)="setMale($index, $any($event.target).value)">
+        <option value="" [selected]="!pair.maleId">-- male --</option>
         @for (p of males(); track p.id) {
-          <option [value]="p.id">{{ p.name }} ({{ p.mixedRanking }})</option>
+          <option [value]="p.id" [selected]="p.id === pair.maleId">{{ p.name }} ({{ p.mixedRanking }})</option>
         }
       </select>
       <span class="vs">&amp;</span>
-      <select [value]="pair.femaleId ?? ''" (change)="setFemale($index, $any($event.target).value)">
-        <option value="">-- female --</option>
+      <select (change)="setFemale($index, $any($event.target).value)">
+        <option value="" [selected]="!pair.femaleId">-- female --</option>
         @for (p of females(); track p.id) {
-          <option [value]="p.id">{{ p.name }} ({{ p.mixedRanking }})</option>
+          <option [value]="p.id" [selected]="p.id === pair.femaleId">{{ p.name }} ({{ p.mixedRanking }})</option>
         }
       </select>
     </div>

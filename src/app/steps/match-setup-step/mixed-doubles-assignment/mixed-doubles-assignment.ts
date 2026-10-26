@@ -6,6 +6,7 @@ import {
   mixedRankingKey,
   validateAscendingOrder,
   validateContiguousFill,
+  validateUsageLimit,
 } from '../../../services/ranking-rules';
 
 /** S3.3.3: assigns players to the 2 mixed double slots (MD1, MD2). */
@@ -32,6 +33,7 @@ export class MixedDoublesAssignment {
 
   readonly errors = computed(() => [
     ...validateContiguousFill(this.pairs().map(isMixedPairFilled)),
+    ...this.playerUsageErrors(),
     ...validateAscendingOrder(this.orderEntries()),
   ]);
 
@@ -63,6 +65,20 @@ export class MixedDoublesAssignment {
       }
     }
     return true;
+  }
+
+  /** S3.3.3: each player may play at most one of the 2 mixed games. */
+  private playerUsageErrors(): string[] {
+    const maleIds = this.pairs().map((p) => p.maleId);
+    const femaleIds = this.pairs().map((p) => p.femaleId);
+    return [
+      ...validateUsageLimit(maleIds, 1, (id) => this.nameOf(id)),
+      ...validateUsageLimit(femaleIds, 1, (id) => this.nameOf(id)),
+    ];
+  }
+
+  private nameOf(id: string): string {
+    return [...this.males(), ...this.females()].find((p) => p.id === id)?.name ?? id;
   }
 
   private orderEntries(): { label: string; key: number[] }[] {

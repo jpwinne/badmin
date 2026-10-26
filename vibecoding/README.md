@@ -135,6 +135,7 @@ S3.3.3 Mixed game
 
 Here we have 2 mixed games, so each team has one male and one female.
 The order of the 2 games is based on the sum to the mixed ranks, where the best player must be placed first in case of a tie.
+Each player can play maximum one mix game.
 
 S3.4 Complete team setup
 

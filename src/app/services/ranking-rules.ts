@@ -112,7 +112,9 @@ export function mixedRankingKey(players: TeamPlayer[], pair: MixedPair): number[
   if (!male || !female || male.mixedRanking == null || female.mixedRanking == null) {
     return null;
   }
-  return [male.mixedRanking + female.mixedRanking];
+  const sum = male.mixedRanking + female.mixedRanking;
+  const best = Math.min(male.mixedRanking, female.mixedRanking);
+  return [sum, best];
 }
 
 export function isPairFilled(pair: DoublePair): boolean {

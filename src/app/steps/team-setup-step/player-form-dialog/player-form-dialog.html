@@ -16,28 +16,20 @@
 
       <div class="field">
         <label for="singleRanking">Single ranking</label>
-        <select
-          id="singleRanking"
-          [value]="singleRanking() ?? ''"
-          (change)="singleRanking.set(+$any($event.target).value)"
-        >
-          <option value="" disabled>-- select --</option>
+        <select id="singleRanking" (change)="singleRanking.set(+$any($event.target).value)">
+          <option value="" disabled [selected]="singleRanking() == null">-- select --</option>
           @for (r of rankingOptions; track r) {
-            <option [value]="r">{{ r }}</option>
+            <option [value]="r" [selected]="r === singleRanking()">{{ r }}</option>
           }
         </select>
       </div>
 
       <div class="field">
         <label for="doubleRanking">Double ranking</label>
-        <select
-          id="doubleRanking"
-          [value]="doubleRanking() ?? ''"
-          (change)="doubleRanking.set(+$any($event.target).value)"
-        >
-          <option value="" disabled>-- select --</option>
+        <select id="doubleRanking" (change)="doubleRanking.set(+$any($event.target).value)">
+          <option value="" disabled [selected]="doubleRanking() == null">-- select --</option>
           @for (r of rankingOptions; track r) {
-            <option [value]="r">{{ r }}</option>
+            <option [value]="r" [selected]="r === doubleRanking()">{{ r }}</option>
           }
         </select>
       </div>
@@ -45,14 +37,10 @@
       @if (needsMixedRanking) {
         <div class="field">
           <label for="mixedRanking">Mixed ranking</label>
-          <select
-            id="mixedRanking"
-            [value]="mixedRanking() ?? ''"
-            (change)="mixedRanking.set(+$any($event.target).value)"
-          >
-            <option value="" disabled>-- select --</option>
+          <select id="mixedRanking" (change)="mixedRanking.set(+$any($event.target).value)">
+            <option value="" disabled [selected]="mixedRanking() == null">-- select --</option>
             @for (r of rankingOptions; track r) {
-              <option [value]="r">{{ r }}</option>
+              <option [value]="r" [selected]="r === mixedRanking()">{{ r }}</option>
             }
           </select>
         </div>

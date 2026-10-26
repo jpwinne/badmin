@@ -3,6 +3,7 @@ import { TeamPlayer } from '../models/player.model';
 import {
   doubleRankingKey,
   mandatorySlotCount,
+  mixedRankingKey,
   singleRankingKey,
   validateAscendingOrder,
   validateContiguousFill,
@@ -11,6 +12,10 @@ import {
 
 function player(name: string, doubleRanking: number, singleRanking = doubleRanking): TeamPlayer {
   return { id: name, name, gender: 'male', doubleRanking, singleRanking };
+}
+
+function mixedPlayer(name: string, gender: 'male' | 'female', mixedRanking: number): TeamPlayer {
+  return { id: name, name, gender, mixedRanking };
 }
 
 describe('mandatorySlotCount', () => {
@@ -74,6 +79,32 @@ describe('singles ordering (S3.1.2 example)', () => {
       { label: 'HE4', key: singleRankingKey(players, 'Joost')! },
     ];
     expect(validateAscendingOrder(order)).toEqual([]);
+  });
+});
+
+describe('mixed doubles ordering (S3.3.3)', () => {
+  // Kurt (11), Els (10): sum 21, best 10. Peter (12), Evelyn (9): sum 21, best 9.
+  // Equal sums, so the pair with the better individual player (Evelyn, 9) must come first.
+  const kurt = mixedPlayer('Kurt', 'male', 11);
+  const els = mixedPlayer('Els', 'female', 10);
+  const peter = mixedPlayer('Peter', 'male', 12);
+  const evelyn = mixedPlayer('Evelyn', 'female', 9);
+  const players = [kurt, els, peter, evelyn];
+
+  it('flags Kurt-Els placed before Peter-Evelyn despite an equal sum', () => {
+    const wrongOrder = [
+      { label: 'MD1', key: mixedRankingKey(players, { maleId: 'Kurt', femaleId: 'Els' })! },
+      { label: 'MD2', key: mixedRankingKey(players, { maleId: 'Peter', femaleId: 'Evelyn' })! },
+    ];
+    expect(validateAscendingOrder(wrongOrder).length).toBe(1);
+  });
+
+  it('accepts Peter-Evelyn (best player Evelyn) placed before Kurt-Els', () => {
+    const correctOrder = [
+      { label: 'MD1', key: mixedRankingKey(players, { maleId: 'Peter', femaleId: 'Evelyn' })! },
+      { label: 'MD2', key: mixedRankingKey(players, { maleId: 'Kurt', femaleId: 'Els' })! },
+    ];
+    expect(validateAscendingOrder(correctOrder)).toEqual([]);
   });
 });
 

@@ -7,23 +7,17 @@
           <em> (optional)</em>
         }
       </span>
-      <select
-        [value]="pair.player1Id ?? ''"
-        (change)="setPlayer1($index, $any($event.target).value)"
-      >
-        <option value="">-- player --</option>
+      <select (change)="setPlayer1($index, $any($event.target).value)">
+        <option value="" [selected]="!pair.player1Id">-- player --</option>
         @for (p of players(); track p.id) {
-          <option [value]="p.id">{{ p.name }} ({{ p.doubleRanking }})</option>
+          <option [value]="p.id" [selected]="p.id === pair.player1Id">{{ p.name }} ({{ p.doubleRanking }})</option>
         }
       </select>
       <span class="vs">&amp;</span>
-      <select
-        [value]="pair.player2Id ?? ''"
-        (change)="setPlayer2($index, $any($event.target).value)"
-      >
-        <option value="">-- player --</option>
+      <select (change)="setPlayer2($index, $any($event.target).value)">
+        <option value="" [selected]="!pair.player2Id">-- player --</option>
         @for (p of players(); track p.id) {
-          <option [value]="p.id">{{ p.name }} ({{ p.doubleRanking }})</option>
+          <option [value]="p.id" [selected]="p.id === pair.player2Id">{{ p.name }} ({{ p.doubleRanking }})</option>
         }
       </select>
     </div>

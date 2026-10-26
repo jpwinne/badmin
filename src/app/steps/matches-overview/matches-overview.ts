@@ -105,21 +105,21 @@ export class MatchesOverview {
     const p1 = players.find((p) => p.id === pair?.player1Id);
     const p2 = players.find((p) => p.id === pair?.player2Id);
     if (!p1 || !p2) {
-      return 'forfeit';
+      return '----';
     }
     return `${p1.name} (${p1.doubleRanking}) - ${p2.name} (${p2.doubleRanking})`;
   }
 
   private singleText(id: string | null | undefined, players: TeamPlayer[]): string {
     const p = players.find((pl) => pl.id === id);
-    return p ? `${p.name} (${p.singleRanking})` : 'forfeit';
+    return p ? `${p.name} (${p.singleRanking})` : '----';
   }
 
   private mixedPairText(pair: MixedPair | undefined, players: TeamPlayer[]): string {
     const m = players.find((p) => p.id === pair?.maleId);
     const f = players.find((p) => p.id === pair?.femaleId);
     if (!m || !f) {
-      return 'forfeit';
+      return '----';
     }
     return `${m.name} (${m.mixedRanking}) - ${f.name} (${f.mixedRanking})`;
   }

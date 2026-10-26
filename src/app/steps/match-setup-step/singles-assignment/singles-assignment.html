@@ -7,10 +7,10 @@
           <em> (optional)</em>
         }
       </span>
-      <select [value]="slot ?? ''" (change)="setPlayer($index, $any($event.target).value)">
-        <option value="">-- player --</option>
+      <select (change)="setPlayer($index, $any($event.target).value)">
+        <option value="" [selected]="!slot">-- player --</option>
         @for (p of players(); track p.id) {
-          <option [value]="p.id">{{ p.name }} ({{ p.singleRanking }})</option>
+          <option [value]="p.id" [selected]="p.id === slot">{{ p.name }} ({{ p.singleRanking }})</option>
         }
       </select>
     </div>
