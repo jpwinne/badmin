@@ -1,0 +1,65 @@
+@if (open()) {
+  <div class="dialog-backdrop" (click)="cancel()">
+    <div class="dialog" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+      <h3>Load {{ gender() }} player(s)</h3>
+
+      @if (rows().length === 0) {
+        <p class="hint-text">No stored {{ gender() }} players available to add.</p>
+      }
+
+      <ul class="player-rows">
+        @for (row of rows(); track row.player.name; let i = $index) {
+          <li class="player-row">
+            <label class="row-checkbox">
+              <input type="checkbox" [checked]="row.selected" (change)="toggle(i)" />
+              <span>{{ label(row) }}</span>
+            </label>
+
+            @if (row.selected && row.needsInput) {
+              <div class="row-rankings">
+                <select
+                  [value]="row.single ?? ''"
+                  (change)="setField(i, 'single', +$any($event.target).value)"
+                >
+                  <option value="" disabled>single</option>
+                  @for (r of rankingOptions; track r) {
+                    <option [value]="r">{{ r }}</option>
+                  }
+                </select>
+                <select
+                  [value]="row.double ?? ''"
+                  (change)="setField(i, 'double', +$any($event.target).value)"
+                >
+                  <option value="" disabled>double</option>
+                  @for (r of rankingOptions; track r) {
+                    <option [value]="r">{{ r }}</option>
+                  }
+                </select>
+                @if (isMixed) {
+                  <select
+                    [value]="row.mixed ?? ''"
+                    (change)="setField(i, 'mixed', +$any($event.target).value)"
+                  >
+                    <option value="" disabled>mixed</option>
+                    @for (r of rankingOptions; track r) {
+                      <option [value]="r">{{ r }}</option>
+                    }
+                  </select>
+                }
+              </div>
+            }
+          </li>
+        }
+      </ul>
+
+      @if (errorMessage()) {
+        <p class="error-text">{{ errorMessage() }}</p>
+      }
+
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-secondary" (click)="cancel()">Cancel</button>
+        <button type="button" class="btn btn-primary" (click)="add()">Add</button>
+      </div>
+    </div>
+  </div>
+}

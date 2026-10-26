@@ -1,0 +1,10 @@
+<div class="field">
+  <label for="teamName">Team name</label>
+  <input
+    id="teamName"
+    type="text"
+    maxlength="64"
+    [value]="name()"
+    (input)="onInput($any($event.target).value)"
+  />
+</div>

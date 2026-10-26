@@ -1,0 +1,86 @@
+@if (open()) {
+  <div class="dialog-backdrop" (click)="cancel()">
+    <div class="dialog" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+      <h3>{{ editingPlayer() ? 'Edit player' : 'New ' + gender() + ' player' }}</h3>
+
+      <div class="field">
+        <label for="playerName">Player name</label>
+        <input
+          id="playerName"
+          type="text"
+          maxlength="32"
+          [value]="nameValue()"
+          (input)="nameValue.set($any($event.target).value)"
+        />
+      </div>
+
+      <div class="field">
+        <label for="singleRanking">Single ranking</label>
+        <select
+          id="singleRanking"
+          [value]="singleRanking() ?? ''"
+          (change)="singleRanking.set(+$any($event.target).value)"
+        >
+          <option value="" disabled>-- select --</option>
+          @for (r of rankingOptions; track r) {
+            <option [value]="r">{{ r }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="doubleRanking">Double ranking</label>
+        <select
+          id="doubleRanking"
+          [value]="doubleRanking() ?? ''"
+          (change)="doubleRanking.set(+$any($event.target).value)"
+        >
+          <option value="" disabled>-- select --</option>
+          @for (r of rankingOptions; track r) {
+            <option [value]="r">{{ r }}</option>
+          }
+        </select>
+      </div>
+
+      @if (needsMixedRanking) {
+        <div class="field">
+          <label for="mixedRanking">Mixed ranking</label>
+          <select
+            id="mixedRanking"
+            [value]="mixedRanking() ?? ''"
+            (change)="mixedRanking.set(+$any($event.target).value)"
+          >
+            <option value="" disabled>-- select --</option>
+            @for (r of rankingOptions; track r) {
+              <option [value]="r">{{ r }}</option>
+            }
+          </select>
+        </div>
+      }
+
+      @if (errorMessage()) {
+        <p class="error-text">{{ errorMessage() }}</p>
+      }
+
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-secondary" (click)="cancel()">Cancel</button>
+        <button type="button" class="btn btn-primary" (click)="save()">Save</button>
+      </div>
+    </div>
+  </div>
+}
+
+<app-confirm-dialog
+  [open]="overwriteConfirmOpen()"
+  title="Overwrite stored player?"
+  [message]="
+    'A ' +
+    gender() +
+    ' player named \'' +
+    nameValue() +
+    '\' already exists in storage. Overwrite it?'
+  "
+  confirmLabel="Overwrite"
+  (confirmed)="confirmOverwrite()"
+  (cancelled)="cancelOverwrite()"
+/>

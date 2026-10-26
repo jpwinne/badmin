@@ -1,0 +1,26 @@
+<div class="assignment-slots">
+  @for (slot of slots(); track $index) {
+    <div class="slot-row">
+      <span class="slot-label"
+        >{{ slotLabel($index) }}
+        @if (isOptional($index)) {
+          <em> (optional)</em>
+        }
+      </span>
+      <select [value]="slot ?? ''" (change)="setPlayer($index, $any($event.target).value)">
+        <option value="">-- player --</option>
+        @for (p of players(); track p.id) {
+          <option [value]="p.id">{{ p.name }} ({{ p.singleRanking }})</option>
+        }
+      </select>
+    </div>
+  }
+</div>
+
+@if (errors().length) {
+  <div class="validation-box">
+    @for (err of errors(); track err) {
+      <p class="error-text">{{ err }}</p>
+    }
+  </div>
+}

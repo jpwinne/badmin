@@ -1,0 +1,12 @@
+.button-row {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+
+.button-row .btn {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}

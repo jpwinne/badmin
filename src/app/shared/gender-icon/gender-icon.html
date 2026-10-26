@@ -1,0 +1,13 @@
+@switch (kind()) {
+  @case ('male') {
+    <span class="gender-icon male" aria-label="male" title="male">&#9794;</span>
+  }
+  @case ('female') {
+    <span class="gender-icon female" aria-label="female" title="female">&#9792;</span>
+  }
+  @case ('mixed') {
+    <span class="gender-icon mixed" aria-label="mixed" title="mixed">
+      <span class="male">&#9794;</span><span class="female">&#9792;</span>
+    </span>
+  }
+}

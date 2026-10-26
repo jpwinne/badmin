@@ -1,0 +1,20 @@
+@if (players().length) {
+  <div class="player-list-section">
+    <h4>{{ title() }}</h4>
+    <ul class="player-list">
+      @for (player of players(); track player.id) {
+        <li class="player-item">
+          <span class="player-label">{{ label(player) }}</span>
+          <span class="player-actions">
+            <button type="button" class="btn-icon" title="Edit" (click)="edit.emit(player.id)">
+              &#9998;
+            </button>
+            <button type="button" class="btn-icon" title="Remove" (click)="remove.emit(player.id)">
+              &#128465;
+            </button>
+          </span>
+        </li>
+      }
+    </ul>
+  </div>
+}

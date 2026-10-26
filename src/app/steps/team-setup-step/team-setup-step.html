@@ -1,0 +1,100 @@
+<div class="card">
+  <h2>{{ stepLabel() }}. {{ side() === 'home' ? 'Home' : 'Away' }} team players</h2>
+
+  <app-team-name-input [name]="team().name" (nameChange)="setName($event)" />
+
+  @if (showMale()) {
+    <div class="button-row">
+      <button
+        type="button"
+        class="btn btn-primary"
+        [disabled]="maleAtMax()"
+        (click)="openAddPlayer('male')"
+      >
+        <app-gender-icon kind="male" /> New male player
+      </button>
+      <button
+        type="button"
+        class="btn btn-secondary"
+        [disabled]="maleAtMax()"
+        (click)="openLoadDialog('male')"
+      >
+        Load male player
+      </button>
+    </div>
+  }
+
+  @if (showFemale()) {
+    <div class="button-row">
+      <button
+        type="button"
+        class="btn btn-primary"
+        [disabled]="femaleAtMax()"
+        (click)="openAddPlayer('female')"
+      >
+        <app-gender-icon kind="female" /> New female player
+      </button>
+      <button
+        type="button"
+        class="btn btn-secondary"
+        [disabled]="femaleAtMax()"
+        (click)="openLoadDialog('female')"
+      >
+        Load female player
+      </button>
+    </div>
+  }
+
+  <app-player-list
+    [players]="malePlayers()"
+    title="Male players"
+    [competitionType]="competitionType()"
+    (edit)="openEditPlayer($event)"
+    (remove)="removePlayer($event)"
+  />
+  <app-player-list
+    [players]="femalePlayers()"
+    title="Female players"
+    [competitionType]="competitionType()"
+    (edit)="openEditPlayer($event)"
+    (remove)="removePlayer($event)"
+  />
+
+  @if (validationErrors().length) {
+    <div class="validation-box">
+      @for (err of validationErrors(); track err) {
+        <p class="error-text">{{ err }}</p>
+      }
+    </div>
+  }
+
+  <div class="step-actions">
+    <button type="button" class="btn btn-secondary" (click)="back()">Back</button>
+    <button
+      type="button"
+      class="btn btn-primary"
+      [disabled]="validationErrors().length > 0"
+      (click)="complete()"
+    >
+      Complete players list
+    </button>
+  </div>
+</div>
+
+<app-player-form-dialog
+  [open]="formDialogOpen()"
+  [gender]="formDialogGender()"
+  [competitionType]="competitionType()"
+  [editingPlayer]="editingPlayer()"
+  (saved)="onPlayerSaved($event)"
+  (cancelled)="formDialogOpen.set(false)"
+/>
+
+<app-player-load-dialog
+  [open]="loadDialogOpen()"
+  [gender]="loadDialogGender()"
+  [competitionType]="competitionType()"
+  [existingPlayers]="team().players"
+  (added)="onPlayersLoaded($event)"
+  (cancelled)="loadDialogOpen.set(false)"
+/>

@@ -1,0 +1,97 @@
+<div class="card">
+  <h2>{{ stepLabel() }}. {{ side() === 'home' ? 'Home' : 'Away' }} team match setup</h2>
+
+  @if (showMen()) {
+    <h3>Men doubles (HD)</h3>
+    <app-doubles-assignment
+      [players]="malePlayers()"
+      [pairs]="team().setup.menDoubles"
+      labelPrefix="HD"
+      (pairChange)="onDoublePair('menDoubles', $event)"
+      (validityChange)="onValidity('menDoubles', $event)"
+    />
+
+    <h3>Men singles (HE)</h3>
+    <app-singles-assignment
+      [players]="malePlayers()"
+      [slots]="team().setup.menSingles"
+      labelPrefix="HE"
+      (slotChange)="onSingle('menSingles', $event)"
+      (validityChange)="onValidity('menSingles', $event)"
+    />
+  }
+
+  @if (showWomen()) {
+    <h3>Women doubles (DD)</h3>
+    <app-doubles-assignment
+      [players]="femalePlayers()"
+      [pairs]="team().setup.womenDoubles"
+      labelPrefix="DD"
+      (pairChange)="onDoublePair('womenDoubles', $event)"
+      (validityChange)="onValidity('womenDoubles', $event)"
+    />
+
+    <h3>Women singles (DE)</h3>
+    <app-singles-assignment
+      [players]="femalePlayers()"
+      [slots]="team().setup.womenSingles"
+      labelPrefix="DE"
+      (slotChange)="onSingle('womenSingles', $event)"
+      (validityChange)="onValidity('womenSingles', $event)"
+    />
+  }
+
+  @if (showMixed()) {
+    <h3>Men double (HD)</h3>
+    <app-doubles-assignment
+      [players]="malePlayers()"
+      [pairs]="mixedMenDoubles()"
+      labelPrefix="HD"
+      (pairChange)="onDoublePair('menDoubles', $event)"
+      (validityChange)="onValidity('menDoubles', $event)"
+    />
+
+    <h3>Women double (DD)</h3>
+    <app-doubles-assignment
+      [players]="femalePlayers()"
+      [pairs]="mixedWomenDoubles()"
+      labelPrefix="DD"
+      (pairChange)="onDoublePair('womenDoubles', $event)"
+      (validityChange)="onValidity('womenDoubles', $event)"
+    />
+
+    <h3>Men singles (HE)</h3>
+    <app-singles-assignment
+      [players]="malePlayers()"
+      [slots]="mixedMenSingles()"
+      labelPrefix="HE"
+      (slotChange)="onSingle('menSingles', $event)"
+      (validityChange)="onValidity('menSingles', $event)"
+    />
+
+    <h3>Women singles (DE)</h3>
+    <app-singles-assignment
+      [players]="femalePlayers()"
+      [slots]="mixedWomenSingles()"
+      labelPrefix="DE"
+      (slotChange)="onSingle('womenSingles', $event)"
+      (validityChange)="onValidity('womenSingles', $event)"
+    />
+
+    <h3>Mixed doubles (MD)</h3>
+    <app-mixed-doubles-assignment
+      [males]="malePlayers()"
+      [females]="femalePlayers()"
+      [pairs]="team().setup.mixedDoubles"
+      (pairChange)="onMixedPair($event)"
+      (validityChange)="onValidity('mixedDoubles', $event)"
+    />
+  }
+
+  <div class="step-actions">
+    <button type="button" class="btn btn-secondary" (click)="back()">Back</button>
+    <button type="button" class="btn btn-primary" [disabled]="!canComplete()" (click)="complete()">
+      Complete team setup
+    </button>
+  </div>
+</div>

@@ -1,0 +1,76 @@
+import { Component, computed, effect, input, output } from '@angular/core';
+import { MixedPair } from '../../../models/match-state.model';
+import { TeamPlayer } from '../../../models/player.model';
+import {
+  isMixedPairFilled,
+  mixedRankingKey,
+  validateAscendingOrder,
+  validateContiguousFill,
+} from '../../../services/ranking-rules';
+
+/** S3.3.3: assigns players to the 2 mixed double slots (MD1, MD2). */
+@Component({
+  imports: [],
+  selector: 'app-mixed-doubles-assignment',
+  styleUrl: './mixed-doubles-assignment.css',
+  templateUrl: './mixed-doubles-assignment.html',
+})
+export class MixedDoublesAssignment {
+  readonly males = input.required<TeamPlayer[]>();
+  readonly females = input.required<TeamPlayer[]>();
+  readonly pairs = input.required<MixedPair[]>();
+  readonly pairChange = output<{ index: number; pair: MixedPair }>();
+  readonly validityChange = output<boolean>();
+
+  constructor() {
+    effect(() => this.validityChange.emit(this.isValid()));
+  }
+
+  readonly mandatorySlots = computed(() =>
+    Math.min(this.males().length, this.females().length, this.pairs().length),
+  );
+
+  readonly errors = computed(() => [
+    ...validateContiguousFill(this.pairs().map(isMixedPairFilled)),
+    ...validateAscendingOrder(this.orderEntries()),
+  ]);
+
+  readonly isValid = computed(() => this.errors().length === 0 && this.mandatorySlotsFilled());
+
+  slotLabel(index: number): string {
+    return `MD${index + 1}`;
+  }
+
+  isOptional(index: number): boolean {
+    return index >= this.mandatorySlots();
+  }
+
+  setMale(index: number, id: string): void {
+    const pair = this.pairs()[index];
+    this.pairChange.emit({ index, pair: { ...pair, maleId: id || null } });
+  }
+
+  setFemale(index: number, id: string): void {
+    const pair = this.pairs()[index];
+    this.pairChange.emit({ index, pair: { ...pair, femaleId: id || null } });
+  }
+
+  private mandatorySlotsFilled(): boolean {
+    const pairs = this.pairs();
+    for (let i = 0; i < this.mandatorySlots(); i++) {
+      if (!isMixedPairFilled(pairs[i])) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private orderEntries(): { label: string; key: number[] }[] {
+    return this.pairs()
+      .map((pair, i) => ({
+        label: this.slotLabel(i),
+        key: mixedRankingKey([...this.males(), ...this.females()], pair),
+      }))
+      .filter((e): e is { label: string; key: number[] } => e.key !== null);
+  }
+}

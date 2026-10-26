@@ -1,0 +1,28 @@
+.type-options {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin: 1rem 0;
+}
+
+.type-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border: 2px solid #c9ccd1;
+  border-radius: 0.5rem;
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+  flex: 1 1 auto;
+  min-width: 140px;
+  justify-content: center;
+}
+
+.type-option.selected {
+  border-color: #1565c0;
+  background: #e8f0fe;
+}
+
+.type-option input {
+  accent-color: #1565c0;
+}

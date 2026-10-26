@@ -1,0 +1,20 @@
+<div class="card">
+  <h2>S6. Matches</h2>
+  <p class="hint-text">{{ homeTeam().name }} vs {{ awayTeam().name }}</p>
+
+  <ul class="match-list">
+    @for (row of rows(); track row.label) {
+      <li class="match-row">
+        <span class="match-label">{{ row.label }}</span>
+        <span class="match-detail">{{ row.home }}</span>
+        <span class="vs-text">VS</span>
+        <span class="match-detail">{{ row.away }}</span>
+      </li>
+    }
+  </ul>
+
+  <div class="step-actions">
+    <button type="button" class="btn btn-secondary" (click)="back()">Back</button>
+    <span></span>
+  </div>
+</div>

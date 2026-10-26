@@ -1,0 +1,14 @@
+.gender-icon {
+  font-weight: bold;
+  font-size: 1.1em;
+}
+
+.gender-icon.male,
+.gender-icon.mixed .male {
+  color: #1565c0;
+}
+
+.gender-icon.female,
+.gender-icon.mixed .female {
+  color: #c2185b;
+}

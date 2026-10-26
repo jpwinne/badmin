@@ -1,0 +1,22 @@
+.player-list-section {
+  margin: 0.75rem 0;
+}
+
+.player-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.player-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.4rem 0.2rem;
+  border-bottom: 1px solid #eee;
+}
+
+.player-actions {
+  display: flex;
+  gap: 0.25rem;
+}

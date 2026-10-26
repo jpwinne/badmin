@@ -1,7 +1,36 @@
+<header class="app-header">
+  <h1>Badmin</h1>
+  <button type="button" class="btn btn-danger" (click)="openResetConfirm()">Reset all</button>
+</header>
+
 <main class="main">
-  <div class="content">
-    <h1>Badmin</h1>
-  </div>
+  @switch (step()) {
+    @case (1) {
+      <app-competition-type-step />
+    }
+    @case (2) {
+      <app-team-setup-step side="home" />
+    }
+    @case (3) {
+      <app-match-setup-step side="home" />
+    }
+    @case (4) {
+      <app-team-setup-step side="away" />
+    }
+    @case (5) {
+      <app-match-setup-step side="away" />
+    }
+    @case (6) {
+      <app-matches-overview />
+    }
+  }
 </main>
 
-<router-outlet />
+<app-confirm-dialog
+  [open]="resetConfirmOpen()"
+  title="Reset everything?"
+  message="This will erase the complete match setup, including both teams and their match assignments. This cannot be undone."
+  confirmLabel="Reset all"
+  (confirmed)="confirmReset()"
+  (cancelled)="cancelReset()"
+/>
