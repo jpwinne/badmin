@@ -139,6 +139,7 @@ Each player can play maximum one mix game.
 
 S3.4 Complete team setup
 
+- In case there is an error message shown about the order of team setup (can be for the doubles games, for the single games, or for the 2 mixed games), provide one button 'Fix order' which rearranges the order of the team setup. If there are other errors such as one player playing too many matches, don't provide this 'Fix order' yet. In case only two matches of 4 doubles are entered, do provide already the fix order button which will only rearrange the filled matches.
 - Add a button to complete the setup of the home team, this moves the application to step 4.
 
 S4 create away team
@@ -158,3 +159,101 @@ Now that all setups of each team are completed, we will create the matches visua
 - HE2
 - HE3
 - HE4
+
+S6.1 Verify match setup
+
+There is one thing that can go wrong with a match setup, and that is when two identical matches arise in a double games.
+So that means exactly the same home team against exactly the same away team two times.
+In case this happens, then show an error message stating which matches are the same, and add a button 'Fix identical matches' which will fix the matches.
+
+The fixing logic goes as follows (it only applies to doubles games, as single games and mixed games can't have a clash), note that the fixing logic ignores the ranking, as this can usually not be guaranteed to be possible.
+Locate the first match which is identical to a previous match:
+
+- if this is HD2 match, then try to switch the away team of HD2 and HD3 to fix the issue. If that doesn't help, then try switch of HD2 and HD4, and finally try switch of HD2 and HD1.
+- if this is HD3 match, then try to switch the away team of HD3 and HD4 to fix the issue. If that doesn't help, then try switch of HD3 and HD2, and finally try switch of HD3 and HD1.
+- if this is HD4 match, then try to switch HD4 with HD3, if that doesn't help, try HD4 with HD2, and finally try HD4 with HD1
+- if for some reason none of the above fixes the issue (maybe not possible), then try any permutation of the away team which fixes the issue, hereby also ignoring the ranking.
+- so after swapping the away teams, you should not check the rankings anymore, just check if we don't have 2 identical matches anymore.
+
+The 'fix identical matches ' should fix the order, and write out an explanation to what happened on the next screen S6.2 (switched HD2 and HD3 of away team to avoid identical matches), and bring the app to S6.2 screen.
+In lack of duplicate matches conflicts, show immediately a button 'start match' instead on this screen, which will bring us directly to S7, so skips S6.2 'Corrected match' screen.
+
+S6.2 Corrected match
+
+This shows the corrected match, and show a button 'start match'.
+Also a back button should bring us back to the previous screen with the original match.
+
+S7. Started match
+
+When entering this screen, immediately show a proposed play order, e.g.
+(1) HD1 - HD3 - HD2 - HD4
+
+Usually there are two courts available, so 2 matches can be played in parallel, but of course one player can not partipicate in two matches at the same time.
+Hence it could be that a player of the home team plays in HD1 and HD2, and another home team player plays in HD3 and HD4. Hence HD1 and HD2 can not be played in parallel, but we could play HD1 together with HD3, and then HD2 and HD4.
+Always try first to match HD1 with HD2, then with HD3 if not possible, then HD1 with HD4. If none of the games can be played together with HD1, then try to match HD2 with any other match to be played together (first try HD3, then HD4).
+It is possible that no two games can be played together, then the order remains absolute HD1 - HD2 - HD3 - HD4.
+For the single games there are no clashes possible, but it could be allowed to play the games out of order to give some players more rest from the doubles games.
+
+S8. Play the entire competition
+
+Basically there are four events which can move the competition further.
+
+S8.1 Play a match
+
+Next to each match, show a 'play' icon which plays the match. Clicking the play icon, moves the match to the top of the list of matches (but keep the original indication HD2), and colour the entire match in light green to indicate it was played, use the same green for the play icon.
+
+S8.2 Undo play match
+
+You can only undo the last played match, bringing it back to the unplayed state in the correct position.
+
+S8.3 Add injury of player
+
+Note that this can even be the first action before any match is played, as a player might get injured during warmup.
+
+S8.3.1 Bring up a popup with two choices:
+
+- radio choice home team or away team (auto select home team)
+- after selecting home team or away team, enable the second dropdown which is populated with players from that team which are not yet injured
+
+S8.3.2 Consequences of injury added
+
+S8.3.2.1 Add the injury as an undoable action
+
+After clicking OK in the injury player selection popup of S8.3.1, add a list entry between the already played green matches and the rest of the remaining matches which states
+'Injury home team male Koen (8/7)' with a button next to it to 'UNDO' the injury (see S8.4 action), this undo button is only shown if this event was the last event.
+Colour the injured player as 'light red' and striked through in the remaining unplayed matches. We now need to try to choose a replacer for the injured player. Provide a dropdown next to the striked through player, which is populated by players which could replace him or her following these rules:
+
+- standard dropdown selected choice is 'no replacer' option
+- replacer must be part of the original home/away team (it is not mandatory that he/she already was listed in any match)
+- replacer must be of correct gender
+- the replacer should have an equal or worse ranking for that particular type of game, so an injured player with a doubles ranking of 10, can be replaced by a player of double ranking 10, 11 or 12
+- the replacer must not play more matches than allowed (same as original rules: each player can play max 2 double/1 single game for men/women; and max 1 double, 1 mixed and 1 one single for a mixed competition)
+- it is possible that the only option in the dropdown will be the 'no replacer'
+
+S8.3.2.2 Choosing a replacer for a doubles/mixed match
+
+After choosing a replacer for a double match:
+
+- if only one player is injured of one team, then there is no need to rearrange the setup of the remaining double or mixed games, so the rank of the couple (sum of two ranks) is ignored
+- once the replacer is shown, the match gets a 'play' button again, allowing the match to be played.
+- if multiple players are injured of one team (action S8.3.2 has been repeated after each other, maybe two people bumped into each other and injured each other in a double match), it could leave two incomplete couples with just one player left, and no replacer can be found for either of the matches, but it could be possible to join the two left players of two incomplete couple together, to form a new couple.
+  In case this situation arises, add a button 'join couple' next to both incomplete couples, which brings up a popup which allows to select a player of another incomplete couple. The couple will be formed for the highest of the two matches (so if HD2 and HD4 are joined, both players to to HD2, leaving HD4 without any players, that match will be forfaited and won by the team with players for HD4).
+- if multiple players are injured of one team, it could leave en entire double team without any players at all. In this case, a dropdown should be presented for both empty spots, and the rules of the ranking apply for each player. However, in this case (complete couple replaced), the order of the remaining not played matches must be rearranged by the rank (sum of ranks, normal rules like in setup of teams). So as soon as both dropdowns are selected with a replace, an error message should be shown that we need to arrange all the remaining double matches. This action should also be undoable.
+
+S8.3.2.3 Choosing a replacer for a single players match
+
+After choosing a replacer for a single player match, the remaining unplayed single player matches must be rearranged after choosing a replacer, such that the ranking order of
+HE1 - HE2 - HE3 - HE4 is still ok. So this is different from the rules for the double/mixed games: only in case complete couples must be replaced, then we need to rearrange all remaining matches.
+Example: suppose the single men setup of HE1: Sylvio(9), HE2: Koen(10), HE3: Joost(10), HE4: Ivan (12).
+Say that Koen was injured in one of the already played double games, and we still have Didier(11) available which could substitute Koen.
+Then after the substitution we have HE1: Sylvio(9), HE2: Didier(11), HE3: Joost(10), HE4: Ivan (12); which is not ok because Joost is better than Didier, so it should be rearranged as:
+HE1: Sylvio(9), HE2: Joost(10), HE3: Didier(11), HE4: Ivan (12)
+When this happens, after choosing the replacer, show an error explaining this situation, and show a button 'rearrange singles'.
+Even in case no single player replacement is selected, show a message stating 'if you can't find a replacer for HE2, then you will have to rearrange the remaining matches, filling the gap', so show a 'Rearrange singles without replacement' button next to it.
+In the example, suppose that Koen is injured, but nobody is available to replace (or none selected), and the end user clicks 'Rearrange singles without replacement', then it should move the players to the empty spot, so HE1: Sylvio(9), HE2: Joost(10), HE3: Ivan (12), HE4: no replacer
+A game with no replace can also be 'played', but that will mean it is forfaited, that's not important for this application, we don't keep track of
+who wins in this application, so an incomplete game can just be marked as played just like any normal game.
+
+S8.4 Remove injury of player
+
+This can only be done when the last action taken was the injury of this player

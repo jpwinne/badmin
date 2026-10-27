@@ -1,0 +1,26 @@
+<div class="card">
+  <h2>S6.2. Corrected match</h2>
+  <p class="hint-text">{{ homeTeam().name }} vs {{ awayTeam().name }}</p>
+
+  <div class="explanation-box">
+    @for (msg of verification().fixExplanations; track msg) {
+      <p>{{ msg }}</p>
+    }
+  </div>
+
+  <ul class="match-list">
+    @for (row of rows(); track row.label) {
+      <li class="match-row">
+        <span class="match-label">{{ row.label }}</span>
+        <span class="match-detail">{{ row.home }}</span>
+        <span class="vs-text">VS</span>
+        <span class="match-detail">{{ row.away }}</span>
+      </li>
+    }
+  </ul>
+
+  <div class="step-actions">
+    <button type="button" class="btn btn-secondary" (click)="back()">Back</button>
+    <button type="button" class="btn btn-primary" (click)="startMatch()">Start match</button>
+  </div>
+</div>

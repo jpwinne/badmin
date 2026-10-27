@@ -22,22 +22,37 @@ export class MixedDoublesAssignment {
   readonly pairs = input.required<MixedPair[]>();
   readonly pairChange = output<{ index: number; pair: MixedPair }>();
   readonly validityChange = output<boolean>();
+  readonly fixableChange = output<boolean>();
 
   constructor() {
     effect(() => this.validityChange.emit(this.isValid()));
+    effect(() => this.fixableChange.emit(this.fixableOrderOnly()));
   }
 
   readonly mandatorySlots = computed(() =>
     Math.min(this.males().length, this.females().length, this.pairs().length),
   );
 
+  private readonly gapErrors = computed(() =>
+    validateContiguousFill(this.pairs().map(isMixedPairFilled)),
+  );
+  private readonly orderErrors = computed(() => validateAscendingOrder(this.orderEntries()));
+  private readonly otherErrors = computed(() => this.playerUsageErrors());
+
   readonly errors = computed(() => [
-    ...validateContiguousFill(this.pairs().map(isMixedPairFilled)),
-    ...this.playerUsageErrors(),
-    ...validateAscendingOrder(this.orderEntries()),
+    ...this.gapErrors(),
+    ...this.otherErrors(),
+    ...this.orderErrors(),
   ]);
 
   readonly isValid = computed(() => this.errors().length === 0 && this.mandatorySlotsFilled());
+
+  /** S3.4: only a pure ordering/gap problem can be auto-fixed by 'Fix order'. */
+  readonly fixableOrderOnly = computed(
+    () =>
+      this.otherErrors().length === 0 &&
+      (this.gapErrors().length > 0 || this.orderErrors().length > 0),
+  );
 
   slotLabel(index: number): string {
     return `MD${index + 1}`;

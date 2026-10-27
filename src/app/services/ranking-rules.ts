@@ -35,7 +35,7 @@ export function validateContiguousFill(filled: boolean[]): string[] {
 }
 
 /** Compares two numeric sort keys lexicographically (sum first, then best individual rank). */
-function compareKeys(a: number[], b: number[]): number {
+export function compareRankKeys(a: number[], b: number[]): number {
   for (let i = 0; i < a.length; i++) {
     if (a[i] !== b[i]) {
       return a[i] - b[i];
@@ -51,7 +51,7 @@ function compareKeys(a: number[], b: number[]): number {
 export function validateAscendingOrder(entries: { label: string; key: number[] }[]): string[] {
   const errors: string[] = [];
   for (let i = 0; i < entries.length - 1; i++) {
-    if (compareKeys(entries[i].key, entries[i + 1].key) > 0) {
+    if (compareRankKeys(entries[i].key, entries[i + 1].key) > 0) {
       errors.push(
         `${entries[i].label} must be ranked equal to or better than ${entries[i + 1].label}.`,
       );
@@ -123,4 +123,41 @@ export function isPairFilled(pair: DoublePair): boolean {
 
 export function isMixedPairFilled(pair: MixedPair): boolean {
   return !!pair.maleId && !!pair.femaleId;
+}
+
+/**
+ * S3.4 "Fix order": takes the currently filled double pairs (ignoring their
+ * current slot), sorts them best-to-worst, and reassigns them starting from
+ * slot 1. This also resolves any gap (non-contiguous fill) error.
+ */
+export function fixDoublesOrder(players: TeamPlayer[], pairs: DoublePair[]): DoublePair[] {
+  const sorted = pairs
+    .filter(isPairFilled)
+    .sort((a, b) => compareRankKeys(doubleRankingKey(players, a)!, doubleRankingKey(players, b)!));
+  const result: DoublePair[] = pairs.map(() => ({ player1Id: null, player2Id: null }));
+  sorted.forEach((pair, i) => (result[i] = pair));
+  return result;
+}
+
+/** S3.4 "Fix order" for the single-player slots, see {@link fixDoublesOrder}. */
+export function fixSinglesOrder(
+  players: TeamPlayer[],
+  slots: (string | null)[],
+): (string | null)[] {
+  const sorted = slots
+    .filter((id): id is string => !!id)
+    .sort((a, b) => compareRankKeys(singleRankingKey(players, a)!, singleRankingKey(players, b)!));
+  const result: (string | null)[] = slots.map(() => null);
+  sorted.forEach((id, i) => (result[i] = id));
+  return result;
+}
+
+/** S3.4 "Fix order" for the mixed double pairs, see {@link fixDoublesOrder}. */
+export function fixMixedDoublesOrder(players: TeamPlayer[], pairs: MixedPair[]): MixedPair[] {
+  const sorted = pairs
+    .filter(isMixedPairFilled)
+    .sort((a, b) => compareRankKeys(mixedRankingKey(players, a)!, mixedRankingKey(players, b)!));
+  const result: MixedPair[] = pairs.map(() => ({ maleId: null, femaleId: null }));
+  sorted.forEach((pair, i) => (result[i] = pair));
+  return result;
 }

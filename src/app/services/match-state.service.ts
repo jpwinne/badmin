@@ -167,6 +167,41 @@ export class MatchStateService {
     });
   }
 
+  /** S3.4 "Fix order": bulk-replaces a doubles category with a re-ordered array. */
+  setDoublesOrder(
+    side: TeamSide,
+    category: 'menDoubles' | 'womenDoubles',
+    newPairs: DoublePair[],
+  ): void {
+    this.updateSetup(side, (setup) => {
+      const list = [...setup[category]];
+      newPairs.forEach((pair, i) => (list[i] = pair));
+      return { ...setup, [category]: list };
+    });
+  }
+
+  /** S3.4 "Fix order": bulk-replaces a singles category with a re-ordered array. */
+  setSinglesOrder(
+    side: TeamSide,
+    category: 'menSingles' | 'womenSingles',
+    newSlots: (string | null)[],
+  ): void {
+    this.updateSetup(side, (setup) => {
+      const list = [...setup[category]];
+      newSlots.forEach((id, i) => (list[i] = id));
+      return { ...setup, [category]: list };
+    });
+  }
+
+  /** S3.4 "Fix order": bulk-replaces the mixed doubles with a re-ordered array. */
+  setMixedDoublesOrder(side: TeamSide, newPairs: MixedPair[]): void {
+    this.updateSetup(side, (setup) => {
+      const list = [...setup.mixedDoubles];
+      newPairs.forEach((pair, i) => (list[i] = pair));
+      return { ...setup, mixedDoubles: list };
+    });
+  }
+
   completeHomeSetup(): void {
     this.updateSetup('home', (setup) => ({ ...setup, completed: true }));
     this.goToStep(4);

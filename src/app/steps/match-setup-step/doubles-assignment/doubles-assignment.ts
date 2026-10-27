@@ -27,9 +27,11 @@ export class DoublesAssignment {
   readonly labelPrefix = input.required<string>();
   readonly pairChange = output<{ index: number; pair: DoublePair }>();
   readonly validityChange = output<boolean>();
+  readonly fixableChange = output<boolean>();
 
   constructor() {
     effect(() => this.validityChange.emit(this.isValid()));
+    effect(() => this.fixableChange.emit(this.fixableOrderOnly()));
   }
 
   /** Doubles always need at least 2 players per slot (S3.1.1 / S3.3.1). */
@@ -37,14 +39,29 @@ export class DoublesAssignment {
     mandatorySlotCount(this.players().length, this.pairs().length, 2),
   );
 
-  readonly errors = computed(() => [
-    ...validateContiguousFill(this.pairs().map(isPairFilled)),
+  private readonly gapErrors = computed(() =>
+    validateContiguousFill(this.pairs().map(isPairFilled)),
+  );
+  private readonly orderErrors = computed(() => validateAscendingOrder(this.orderEntries()));
+  private readonly otherErrors = computed(() => [
     ...this.duplicateErrors(),
     ...validateUsageLimit(this.flattenIds(), 2, (id) => this.nameOf(id)),
-    ...validateAscendingOrder(this.orderEntries()),
+  ]);
+
+  readonly errors = computed(() => [
+    ...this.gapErrors(),
+    ...this.otherErrors(),
+    ...this.orderErrors(),
   ]);
 
   readonly isValid = computed(() => this.errors().length === 0 && this.mandatorySlotsFilled());
+
+  /** S3.4: only a pure ordering/gap problem can be auto-fixed by 'Fix order'. */
+  readonly fixableOrderOnly = computed(
+    () =>
+      this.otherErrors().length === 0 &&
+      (this.gapErrors().length > 0 || this.orderErrors().length > 0),
+  );
 
   /** Mixed competitions have a single double slot (HD/DD), shown without a number. */
   slotLabel(index: number): string {

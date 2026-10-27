@@ -13,8 +13,22 @@
     }
   </ul>
 
+  @if (verification().hasConflict) {
+    <div class="validation-box">
+      @for (msg of verification().conflictDescriptions; track msg) {
+        <p class="error-text">{{ msg }}</p>
+      }
+    </div>
+  }
+
   <div class="step-actions">
     <button type="button" class="btn btn-secondary" (click)="back()">Back</button>
-    <span></span>
+    @if (verification().hasConflict) {
+      <button type="button" class="btn btn-primary" (click)="fixIdenticalMatches()">
+        Fix identical matches
+      </button>
+    } @else {
+      <button type="button" class="btn btn-primary" (click)="startMatch()">Start match</button>
+    }
   </div>
 </div>

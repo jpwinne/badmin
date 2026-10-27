@@ -24,22 +24,39 @@ export class SinglesAssignment {
   readonly labelPrefix = input.required<string>();
   readonly slotChange = output<{ index: number; playerId: string | null }>();
   readonly validityChange = output<boolean>();
+  readonly fixableChange = output<boolean>();
 
   constructor() {
     effect(() => this.validityChange.emit(this.isValid()));
+    effect(() => this.fixableChange.emit(this.fixableOrderOnly()));
   }
 
   readonly mandatorySlots = computed(() =>
     mandatorySlotCount(this.players().length, this.slots().length),
   );
 
+  private readonly gapErrors = computed(() =>
+    validateContiguousFill(this.slots().map((id) => !!id)),
+  );
+  private readonly orderErrors = computed(() => validateAscendingOrder(this.orderEntries()));
+  private readonly otherErrors = computed(() =>
+    validateUsageLimit(this.slots(), 1, (id) => this.nameOf(id)),
+  );
+
   readonly errors = computed(() => [
-    ...validateContiguousFill(this.slots().map((id) => !!id)),
-    ...validateUsageLimit(this.slots(), 1, (id) => this.nameOf(id)),
-    ...validateAscendingOrder(this.orderEntries()),
+    ...this.gapErrors(),
+    ...this.otherErrors(),
+    ...this.orderErrors(),
   ]);
 
   readonly isValid = computed(() => this.errors().length === 0 && this.mandatorySlotsFilled());
+
+  /** S3.4: only a pure ordering/gap problem can be auto-fixed by 'Fix order'. */
+  readonly fixableOrderOnly = computed(
+    () =>
+      this.otherErrors().length === 0 &&
+      (this.gapErrors().length > 0 || this.orderErrors().length > 0),
+  );
 
   slotLabel(index: number): string {
     return `${this.labelPrefix()}${index + 1}`;

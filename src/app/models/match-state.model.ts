@@ -36,8 +36,11 @@ export interface TeamState {
   setup: TeamMatchSetup;
 }
 
-/** The overall wizard step, S1 through S6. */
-export type WizardStep = 1 | 2 | 3 | 4 | 5 | 6;
+/**
+ * The overall wizard step. 1-6 map to README S1-S6; 7 is the S6.2 "corrected
+ * match" screen; 8 is a placeholder for the future S7 "started match" screen.
+ */
+export type WizardStep = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 
 /** The complete application state, persisted as a whole to local storage. */
 export interface MatchState {
