@@ -1,0 +1,182 @@
+<div class="card">
+  <h2>S8. Play the entire competition</h2>
+  <p class="hint-text">{{ homeTeam().name }} vs {{ awayTeam().name }}</p>
+
+  <div class="top-actions">
+    <button type="button" class="btn btn-secondary" (click)="openAddInjury()">Add injury</button>
+    @if (live().history.length > 0) {
+      <button type="button" class="btn btn-fix-order" (click)="undo()">Undo last action</button>
+    }
+  </div>
+
+  @if (rearrangeWarnings().length) {
+    <div class="validation-box">
+      @for (w of rearrangeWarnings(); track w.side + w.category) {
+        <p class="error-text">
+          {{ w.text }}
+          @if (w.category === 'mixedDoubles') {
+            <button
+              type="button"
+              class="btn btn-fix-order btn-inline"
+              (click)="rearrangeMixed(w.side)"
+            >
+              Arrange
+            </button>
+          } @else if (w.category.includes('Singles')) {
+            <button
+              type="button"
+              class="btn btn-fix-order btn-inline"
+              (click)="rearrangeSingles(w.side, $any(w.category))"
+            >
+              Rearrange singles
+            </button>
+          } @else {
+            <button
+              type="button"
+              class="btn btn-fix-order btn-inline"
+              (click)="rearrangeDoubles(w.side, $any(w.category))"
+            >
+              Arrange doubles
+            </button>
+          }
+        </p>
+      }
+    </div>
+  }
+
+  @if (playedRows().length) {
+    <ul class="match-list">
+      @for (row of playedRows(); track row.label) {
+        <li class="match-row played-row">
+          <span class="match-label">{{ row.label }}</span>
+          <span class="match-detail">{{ row.home }}</span>
+          <span class="vs-text">VS</span>
+          <span class="match-detail">{{ row.away }}</span>
+          @if (row.canUndo) {
+            <button type="button" class="btn-icon play-icon played" (click)="undo()" title="Undo">
+              ↺
+            </button>
+          }
+        </li>
+      }
+    </ul>
+  }
+
+  @if (injuryRows().length) {
+    <ul class="injury-log">
+      @for (row of injuryRows(); track row.id) {
+        <li class="injury-entry">
+          <span>{{ row.text }}</span>
+          @if (row.canUndo) {
+            <button type="button" class="btn btn-secondary btn-inline" (click)="undo()">
+              UNDO
+            </button>
+          }
+        </li>
+      }
+    </ul>
+  }
+
+  <ul class="match-list remaining-list">
+    @for (row of remainingRows(); track row.label) {
+      <li class="match-row remaining-row">
+        <span class="match-label">{{ row.label }}</span>
+        <span class="match-detail">
+          @for (pos of row.homePositions; track pos.index + pos.side + $index) {
+            @if (!$first) {
+              <span class="position-sep">-</span>
+            }
+            <span class="position" [class.injured]="pos.injured">{{ pos.displayText }}</span>
+            @if (pos.injured) {
+              <select (change)="onReplacerChange(pos, $any($event.target).value)">
+                <option value="" [selected]="!pos.selectedReplacerId">no replacer</option>
+                @for (opt of pos.replacerOptions; track opt.id) {
+                  <option [value]="opt.id" [selected]="opt.id === pos.selectedReplacerId">
+                    {{ opt.name }}
+                  </option>
+                }
+              </select>
+            }
+          }
+        </span>
+        <span class="vs-text">VS</span>
+        <span class="match-detail">
+          @for (pos of row.awayPositions; track pos.index + pos.side + $index) {
+            @if (!$first) {
+              <span class="position-sep">-</span>
+            }
+            <span class="position" [class.injured]="pos.injured">{{ pos.displayText }}</span>
+            @if (pos.injured) {
+              <select (change)="onReplacerChange(pos, $any($event.target).value)">
+                <option value="" [selected]="!pos.selectedReplacerId">no replacer</option>
+                @for (opt of pos.replacerOptions; track opt.id) {
+                  <option [value]="opt.id" [selected]="opt.id === pos.selectedReplacerId">
+                    {{ opt.name }}
+                  </option>
+                }
+              </select>
+            }
+          }
+        </span>
+        <span class="row-actions">
+          @if (canJoinCouple('home', row.ref, row.homePositions)) {
+            <button
+              type="button"
+              class="btn btn-secondary btn-inline"
+              (click)="
+                openJoinCouple(
+                  'home',
+                  $any(row.ref.category),
+                  row.ref.index,
+                  row.label,
+                  row.homePositions
+                )
+              "
+            >
+              Join couple
+            </button>
+          }
+          @if (canJoinCouple('away', row.ref, row.awayPositions)) {
+            <button
+              type="button"
+              class="btn btn-secondary btn-inline"
+              (click)="
+                openJoinCouple(
+                  'away',
+                  $any(row.ref.category),
+                  row.ref.index,
+                  row.label,
+                  row.awayPositions
+                )
+              "
+            >
+              Join couple
+            </button>
+          }
+          <button type="button" class="btn-icon play-icon" (click)="play(row.ref)" title="Play">
+            ▶
+          </button>
+        </span>
+      </li>
+    }
+  </ul>
+
+  <div class="step-actions">
+    <button type="button" class="btn btn-secondary" (click)="back()">Back</button>
+    <span></span>
+  </div>
+</div>
+
+<app-add-injury-dialog [open]="addInjuryOpen()" (closed)="closeAddInjury()" />
+
+@if (joinCoupleTarget(); as target) {
+  <app-join-couple-dialog
+    [open]="true"
+    [side]="target.side"
+    [category]="target.category"
+    [sourceIndex]="target.index"
+    [sourceLabel]="target.label"
+    [options]="target.options"
+    (closed)="closeJoinCouple()"
+  />
+}

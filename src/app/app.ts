@@ -2,13 +2,14 @@ import { Component, inject, signal } from '@angular/core';
 import { MatchStateService } from './services/match-state.service';
 import { ConfirmDialog } from './shared/confirm-dialog/confirm-dialog';
 import { CompetitionTypeStep } from './steps/competition-type-step/competition-type-step';
-import { MatchPlayPlaceholder } from './steps/match-play-placeholder/match-play-placeholder';
+import { LiveMatchStep } from './steps/live-match-step/live-match-step';
 import { MatchSetupStep } from './steps/match-setup-step/match-setup-step';
 import { MatchesCorrected } from './steps/matches-corrected/matches-corrected';
 import { MatchesOverview } from './steps/matches-overview/matches-overview';
+import { PlayOrderStep } from './steps/play-order-step/play-order-step';
 import { TeamSetupStep } from './steps/team-setup-step/team-setup-step';
 
-/** Application shell: shows the wizard step matching S1-S6+ and the global reset action. */
+/** Application shell: shows the wizard step matching S1-S8 and the global reset action. */
 @Component({
   imports: [
     CompetitionTypeStep,
@@ -16,7 +17,8 @@ import { TeamSetupStep } from './steps/team-setup-step/team-setup-step';
     MatchSetupStep,
     MatchesOverview,
     MatchesCorrected,
-    MatchPlayPlaceholder,
+    PlayOrderStep,
+    LiveMatchStep,
     ConfirmDialog,
   ],
   selector: 'app-root',

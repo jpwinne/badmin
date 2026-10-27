@@ -1,0 +1,11 @@
+.side-options {
+  display: flex;
+  gap: 1rem;
+}
+
+.side-options label {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 400;
+}

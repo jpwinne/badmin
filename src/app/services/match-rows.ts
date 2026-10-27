@@ -6,6 +6,9 @@ export interface MatchRow {
   label: string;
   home: string;
   away: string;
+  /** Player ids involved on each side, used for S7 clash detection. */
+  homeIds: string[];
+  awayIds: string[];
 }
 
 /** S6: builds the read-only list of all labelled matches for the current competition type. */
@@ -38,11 +41,15 @@ function genderRows(
     label: `${doublePrefix}${i + 1}`,
     home: pairText(pair, home.players),
     away: pairText(away.setup[doubleKey][i], away.players),
+    homeIds: pairIds(pair),
+    awayIds: pairIds(away.setup[doubleKey][i]),
   }));
   const singles = home.setup[singleKey].map((id, i) => ({
     label: `${singlePrefix}${i + 1}`,
     home: singleText(id, home.players),
     away: singleText(away.setup[singleKey][i], away.players),
+    homeIds: id ? [id] : [],
+    awayIds: away.setup[singleKey][i] ? [away.setup[singleKey][i]!] : [],
   }));
   return [...doubles, ...singles];
 }
@@ -53,35 +60,55 @@ function mixedRows(home: TeamState, away: TeamState): MatchRow[] {
       label: 'HD',
       home: pairText(home.setup.menDoubles[0], home.players),
       away: pairText(away.setup.menDoubles[0], away.players),
+      homeIds: pairIds(home.setup.menDoubles[0]),
+      awayIds: pairIds(away.setup.menDoubles[0]),
     },
     {
       label: 'DD',
       home: pairText(home.setup.womenDoubles[0], home.players),
       away: pairText(away.setup.womenDoubles[0], away.players),
+      homeIds: pairIds(home.setup.womenDoubles[0]),
+      awayIds: pairIds(away.setup.womenDoubles[0]),
     },
   ];
-  for (let i = 0; i < 2; i++) {
-    rows.push({
-      label: `HE${i + 1}`,
-      home: singleText(home.setup.menSingles[i], home.players),
-      away: singleText(away.setup.menSingles[i], away.players),
-    });
-  }
-  for (let i = 0; i < 2; i++) {
-    rows.push({
-      label: `DE${i + 1}`,
-      home: singleText(home.setup.womenSingles[i], home.players),
-      away: singleText(away.setup.womenSingles[i], away.players),
-    });
-  }
+  rows.push(...singleCategoryRows('HE', home.setup.menSingles, away.setup.menSingles, home, away));
+  rows.push(
+    ...singleCategoryRows('DE', home.setup.womenSingles, away.setup.womenSingles, home, away),
+  );
   for (let i = 0; i < 2; i++) {
     rows.push({
       label: `MD${i + 1}`,
       home: mixedPairText(home.setup.mixedDoubles[i], home.players),
       away: mixedPairText(away.setup.mixedDoubles[i], away.players),
+      homeIds: mixedPairIds(home.setup.mixedDoubles[i]),
+      awayIds: mixedPairIds(away.setup.mixedDoubles[i]),
     });
   }
   return rows;
+}
+
+function singleCategoryRows(
+  prefix: string,
+  homeSlots: (string | null)[],
+  awaySlots: (string | null)[],
+  home: TeamState,
+  away: TeamState,
+): MatchRow[] {
+  return homeSlots.slice(0, 2).map((id, i) => ({
+    label: `${prefix}${i + 1}`,
+    home: singleText(id, home.players),
+    away: singleText(awaySlots[i], away.players),
+    homeIds: id ? [id] : [],
+    awayIds: awaySlots[i] ? [awaySlots[i]!] : [],
+  }));
+}
+
+function pairIds(pair: DoublePair | undefined): string[] {
+  return [pair?.player1Id, pair?.player2Id].filter((id): id is string => !!id);
+}
+
+function mixedPairIds(pair: MixedPair | undefined): string[] {
+  return [pair?.maleId, pair?.femaleId].filter((id): id is string => !!id);
 }
 
 function pairText(pair: DoublePair | undefined, players: TeamPlayer[]): string {

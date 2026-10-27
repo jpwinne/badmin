@@ -1,0 +1,56 @@
+@if (open()) {
+  <div class="dialog-backdrop" (click)="cancel()">
+    <div class="dialog" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+      <h3>Add injury</h3>
+
+      <div class="field">
+        <label>Team</label>
+        <div class="side-options">
+          <label>
+            <input
+              type="radio"
+              name="injurySide"
+              [checked]="side() === 'home'"
+              (change)="selectSide('home')"
+            />
+            Home team
+          </label>
+          <label>
+            <input
+              type="radio"
+              name="injurySide"
+              [checked]="side() === 'away'"
+              (change)="selectSide('away')"
+            />
+            Away team
+          </label>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="injuredPlayer">Player</label>
+        <select
+          id="injuredPlayer"
+          (change)="selectedPlayerId.set($any($event.target).value || null)"
+        >
+          <option value="" [selected]="!selectedPlayerId()">-- select --</option>
+          @for (p of availablePlayers(); track p.id) {
+            <option [value]="p.id" [selected]="p.id === selectedPlayerId()">{{ p.name }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-secondary" (click)="cancel()">Cancel</button>
+        <button
+          type="button"
+          class="btn btn-primary"
+          [disabled]="!selectedPlayerId()"
+          (click)="confirm()"
+        >
+          OK
+        </button>
+      </div>
+    </div>
+  </div>
+}
