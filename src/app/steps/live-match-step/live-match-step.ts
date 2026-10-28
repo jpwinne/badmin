@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, Signal, signal } from '@angular/core';
 import {
   InjuryRecord,
   MatchCategory,
@@ -27,6 +27,7 @@ import {
 import { MatchStateService } from '../../services/match-state.service';
 import { AddInjuryDialog } from './add-injury-dialog/add-injury-dialog';
 import { JoinCoupleDialog, JoinCoupleOption } from './join-couple-dialog/join-couple-dialog';
+import { proposePlayOrderShortMsg } from '../../services/play-order';
 
 type DoubleCategory = 'menDoubles' | 'womenDoubles';
 type SingleCategory = 'menSingles' | 'womenSingles';
@@ -59,6 +60,7 @@ export interface PlayedRow {
   home: string;
   away: string;
   canUndo: boolean;
+  eventOrderId: number; // this should have an event orderId, such that we can order injuries and played matches
 }
 
 /** One rendered injury log entry (S8.3.2.1 / S8.4). */
@@ -66,6 +68,7 @@ export interface InjuryRow {
   id: string;
   text: string;
   canUndo: boolean;
+  eventOrderId: number; // this should have an event orderId, such that we can order injuries and played matches
 }
 
 /** One "needs rearrange" banner shown above the remaining matches (S8.3.2.2 / S8.3.2.3). */
@@ -106,10 +109,70 @@ export class LiveMatchStep {
   private readonly playedSet = computed(() => new Set(this.live().playedOrder.map(refKey)));
 
   readonly playedRows = computed(() =>
-    this.live().playedOrder.map((ref, i) => this.buildPlayedRow(ref, i)),
+    this.live()
+      .playedOrder.map((ref, i) => this.buildPlayedRow(ref, i))
+      .reverse(),
   );
 
   readonly injuryRows = computed(() => this.live().injuries.map((inj) => this.buildInjuryRow(inj)));
+
+  readonly playedAndInjuryRows = computed(() =>
+    this.joinPlayerAndInjuries(
+      this.live()
+        .playedOrder.map((ref, i) => this.buildPlayedRow(ref, i))
+        .reverse(),
+      this.live().injuries.map((inj) => this.buildInjuryRow(inj)),
+    ),
+  );
+
+  public castP(row: PlayedRow | InjuryRow): PlayedRow {
+    return row as PlayedRow;
+  }
+
+  public castI(row: PlayedRow | InjuryRow): InjuryRow {
+    return row as InjuryRow;
+  }
+
+  public isPlayedRow(row: PlayedRow | InjuryRow): boolean {
+    return 'home' in row;
+  }
+
+  private joinPlayerAndInjuries(
+    playedRows: PlayedRow[],
+    injuries: InjuryRow[],
+  ): (PlayedRow | InjuryRow)[] {
+    let all: (PlayedRow | InjuryRow)[] = [];
+    let playIndex = 0;
+    let injuryIndex = 0;
+    while (playIndex < playedRows.length || injuryIndex < injuries.length) {
+      let currentPlay = undefined;
+      if (playIndex < playedRows.length) {
+        currentPlay = playedRows[playIndex];
+      }
+      let currentInjury = undefined;
+      if (injuryIndex < injuries.length) {
+        currentInjury = injuries[injuryIndex];
+      }
+      if (currentPlay == undefined && currentInjury != null) {
+        all.push(currentInjury);
+        ++injuryIndex;
+      } else if (currentInjury == undefined && currentPlay != null) {
+        all.push(currentPlay);
+        ++playIndex;
+      } else if (currentInjury != null && currentPlay != null) {
+        if (currentInjury.eventOrderId < currentPlay.eventOrderId) {
+          all.push(currentInjury);
+          ++injuryIndex;
+        } else {
+          all.push(currentPlay);
+          ++playIndex;
+        }
+      } else {
+        break;
+      }
+    }
+    return all;
+  }
 
   readonly remainingRows = computed(() =>
     allMatchSlots(this.competitionType())
@@ -118,6 +181,10 @@ export class LiveMatchStep {
   );
 
   readonly rearrangeWarnings = computed(() => this.buildRearrangeWarnings());
+
+  proposedPlayOrderMsg(): string {
+    return proposePlayOrderShortMsg(this.competitionType(), this.homeTeam(), this.awayTeam());
+  }
 
   back(): void {
     this.matchState.goToStep(8);
@@ -201,11 +268,19 @@ export class LiveMatchStep {
 
   private buildPlayedRow(record: PlayedMatchRecord, orderIndex: number): PlayedRow {
     const lastEvent = this.live().history.at(-1);
+    let eventOrderId = 0;
+    for (let hist of this.live().history) {
+      if (hist?.type === 'play' && record.index == hist.index) {
+        break;
+      }
+      ++eventOrderId;
+    }
     return {
       label: labelFor(record, this.competitionType()),
       home: this.snapshotText(record.category, record.homeIds, this.homeTeam().players),
       away: this.snapshotText(record.category, record.awayIds, this.awayTeam().players),
       canUndo: orderIndex === 0 && lastEvent?.type === 'play',
+      eventOrderId: eventOrderId,
     };
   }
 
@@ -216,10 +291,18 @@ export class LiveMatchStep {
     const genderWord = player?.gender ?? 'male';
     const ranks = player ? `${player.singleRanking}/${player.doubleRanking}` : '';
     const lastEvent = this.live().history.at(-1);
+    let eventOrderId = 0;
+    for (let hist of this.live().history) {
+      if (hist?.type === 'injury' && injury.id == hist.injuryId) {
+        break;
+      }
+      ++eventOrderId;
+    }
     return {
       id: injury.id,
       text: `Injury ${sideWord} ${genderWord} ${player?.name ?? '?'} (${ranks})`,
       canUndo: lastEvent?.type === 'injury' && lastEvent.injuryId === injury.id,
+      eventOrderId,
     };
   }
 

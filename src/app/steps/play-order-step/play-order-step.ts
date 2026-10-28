@@ -1,6 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
 import { MatchStateService } from '../../services/match-state.service';
-import { proposePlayOrder } from '../../services/play-order';
+import { proposePlayOrder, proposePlayOrderShortMsg } from '../../services/play-order';
 import { verifyMatchSetup } from '../../services/match-verification';
 
 /** S7: shows the suggested play order once both team setups are finalised. */
@@ -37,5 +37,13 @@ export class PlayOrderStep {
 
   beginPlay(): void {
     this.matchState.goToStep(9);
+  }
+
+  proposedPlayOrderMsg(): string {
+    return proposePlayOrderShortMsg(
+      this.competitionType(),
+      this.homeTeam(),
+      this.effectiveAwayTeam(),
+    );
   }
 }

@@ -21,6 +21,19 @@ export function proposePlayOrder(
   return splitIntoBlocks(competitionType, rows).flatMap(reorderBlockForParallelPlay);
 }
 
+export function proposePlayOrderShortMsg(
+  competitionType: CompetitionType | null,
+  home: TeamState,
+  away: TeamState,
+): string {
+  let matchRow: MatchRow[] = proposePlayOrder(competitionType, home, away);
+  let matchOrderString = 'Proposed play order: ';
+  for (let match of matchRow) {
+    matchOrderString += match.label + ' ';
+  }
+  return matchOrderString;
+}
+
 /** Doubles must be played before singles; for mixed, singles before mixed doubles too. */
 function splitIntoBlocks(competitionType: CompetitionType | null, rows: MatchRow[]): MatchRow[][] {
   if (competitionType === 'mixed') {
