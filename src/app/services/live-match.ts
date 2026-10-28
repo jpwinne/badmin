@@ -278,6 +278,7 @@ export function computeReplacerOptions(
   maxCounts: Record<GameKind, number>,
   side: TeamSide,
   injuries: InjuryRecord[],
+  selectedReplacerId: string | null,
 ): TeamPlayer[] {
   const kind = gameKindOf(category);
   const field = rankingField(kind);
@@ -295,6 +296,10 @@ export function computeReplacerOptions(
     const candidateRank = candidate[field];
     if (candidateRank == null || candidateRank < injuredRank) {
       return false;
+    }
+    if (selectedReplacerId == candidate.id) {
+      // already selected, allow as otherwise it disappears due to maxCounts check
+      return true;
     }
     return (counts.get(candidate.id)?.[kind] ?? 0) < maxCounts[kind];
   });

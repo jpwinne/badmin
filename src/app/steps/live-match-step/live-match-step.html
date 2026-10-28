@@ -50,7 +50,7 @@
     @for (row of playedAndInjuryRows(); track row.eventOrderId) {
       @if (isPlayedRow(row)) {
         <li class="match-row played-row">
-          <span class="match-label">ID{{ castP(row).eventOrderId }} {{ castP(row).label }}</span>
+          <span class="match-label">{{ castP(row).label }}</span>
           <span class="match-detail">{{ castP(row).home }}</span>
           <span class="vs-text">VS</span>
           <span class="match-detail">{{ castP(row).away }}</span>
@@ -62,7 +62,7 @@
         </li>
       } @else {
         <li class="injury-entry">
-          <span>ID{{ castI(row).eventOrderId }} {{ castI(row).text }}</span>
+          <span>{{ castI(row).text }}</span>
           @if (castI(row).canUndo) {
             <button type="button" class="btn btn-secondary btn-inline" (click)="undo()">
               UNDO

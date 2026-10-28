@@ -344,12 +344,14 @@ export class LiveMatchStep {
     const effectiveId = resolvePosition(side, category, index, originalId, injuries, replacements);
     const original = team.players.find((p) => p.id === originalId);
     const displayText = original ? `${original.name} (${this.rankOf(original, category)})` : '----';
-    const replacerOptions =
-      injured && original ? this.replacerOptionsFor(side, category, index, original, team) : [];
     const selectedReplacerId =
       injured && originalId
         ? (findReplacement(side, category, index, originalId, replacements) ?? null)
         : null;
+    const replacerOptions =
+      injured && original
+        ? this.replacerOptionsFor(side, category, index, original, team, selectedReplacerId)
+        : [];
     return {
       side,
       category,
@@ -377,6 +379,7 @@ export class LiveMatchStep {
     index: number,
     injuredPlayer: TeamPlayer,
     team: TeamState,
+    selectedReplacerId: string | null,
   ): TeamPlayer[] {
     const { injuries, replacements } = this.live();
     const counts = countEffectiveAssignments(
@@ -394,6 +397,7 @@ export class LiveMatchStep {
       maxMatchesFor(this.competitionType()),
       side,
       injuries,
+      selectedReplacerId,
     );
   }
 

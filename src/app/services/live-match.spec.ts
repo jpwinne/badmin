@@ -148,6 +148,7 @@ describe('computeReplacerOptions (S8.3.2.1 example)', () => {
       maxMatchesFor('men'),
       'home',
       [],
+      null,
     );
     expect(options.map((p) => p.id)).toEqual(['Didier']);
   });
@@ -165,6 +166,7 @@ describe('computeReplacerOptions (S8.3.2.1 example)', () => {
       maxMatchesFor('men'),
       'home',
       [],
+      null,
     );
     expect(options.map((p) => p.id)).toEqual([]);
   });
@@ -180,6 +182,7 @@ describe('computeReplacerOptions (S8.3.2.1 example)', () => {
       maxMatchesFor('men'),
       'home',
       injuries,
+      null,
     );
     expect(options.map((p) => p.id)).toEqual([]);
   });
