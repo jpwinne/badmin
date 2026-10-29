@@ -47,6 +47,8 @@ export interface TeamState {
   players: TeamPlayer[];
   playersCompleted: boolean;
   setup: TeamMatchSetup;
+  // keep track of the original TeamMatchSetup to be able to strike through players
+  originalSetup: TeamMatchSetup;
 }
 
 /** S8.3: one recorded player injury. */

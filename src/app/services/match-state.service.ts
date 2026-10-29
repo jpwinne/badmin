@@ -29,7 +29,13 @@ function emptySetup(): TeamMatchSetup {
 }
 
 function emptyTeam(defaultName: string): TeamState {
-  return { name: defaultName, players: [], playersCompleted: false, setup: emptySetup() };
+  return {
+    name: defaultName,
+    players: [],
+    playersCompleted: false,
+    setup: emptySetup(),
+    originalSetup: emptySetup(),
+  };
 }
 
 function emptyLive(): LiveMatchState {
@@ -84,7 +90,10 @@ export class MatchStateService {
   readonly live = computed(() => this.stateSignal().live);
 
   constructor() {
-    effect(() => localStorage.setItem(STORAGE_KEY, JSON.stringify(this.stateSignal())));
+    effect(() => {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.stateSignal()));
+      console.log(JSON.stringify(this.stateSignal(), null, 2));
+    });
   }
 
   private load(): MatchState {
@@ -123,6 +132,15 @@ export class MatchStateService {
   /** Jumps back to any earlier, already visited step without discarding data (undo navigation). */
   goToStep(step: WizardStep): void {
     this.stateSignal.update((s) => ({ ...s, step }));
+  }
+
+  startMatch() {
+    this.stateSignal.update((s) => ({
+      ...s,
+      step: 9,
+      homeTeam: { ...s.homeTeam, originalSetup: s.homeTeam.setup },
+      awayTeam: { ...s.awayTeam, originalSetup: s.awayTeam.setup },
+    }));
   }
 
   resetAll(): void {

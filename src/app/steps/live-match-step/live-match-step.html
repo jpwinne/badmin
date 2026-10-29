@@ -47,7 +47,7 @@
   }
 
   <ul class="match-list">
-    @for (row of playedAndInjuryRows(); track row.eventOrderId) {
+    @for (row of playedAndInjuryRows(); track row.id) {
       @if (isPlayedRow(row)) {
         <li class="match-row played-row">
           <span class="match-label">{{ castP(row).label }}</span>
@@ -149,7 +149,7 @@
               Join couple
             </button>
           }
-          <button type="button" class="btn-icon play-icon" (click)="play(row.ref)" title="Play">
+          <button type="button" class="btn btn-secondary" (click)="play(row.ref)" title="Play">
             ▶
           </button>
         </span>

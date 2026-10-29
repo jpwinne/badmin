@@ -36,7 +36,7 @@ export class PlayOrderStep {
   }
 
   beginPlay(): void {
-    this.matchState.goToStep(9);
+    this.matchState.startMatch();
   }
 
   proposedPlayOrderMsg(): string {

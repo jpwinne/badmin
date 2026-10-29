@@ -56,6 +56,7 @@ export interface RemainingRow {
 
 /** One rendered entry of the already-played list (S8.1 / S8.2). */
 export interface PlayedRow {
+  id: string;
   label: string;
   home: string;
   away: string;
@@ -275,8 +276,10 @@ export class LiveMatchStep {
       }
       ++eventOrderId;
     }
+    let label = labelFor(record, this.competitionType());
     return {
-      label: labelFor(record, this.competitionType()),
+      id: label,
+      label: label,
       home: this.snapshotText(record.category, record.homeIds, this.homeTeam().players),
       away: this.snapshotText(record.category, record.awayIds, this.awayTeam().players),
       canUndo: orderIndex === 0 && lastEvent?.type === 'play',
