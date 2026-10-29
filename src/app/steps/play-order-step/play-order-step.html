@@ -1,8 +1,6 @@
 <div class="card">
-  <h2>S7. Started match</h2>
-  <p class="hint-text">
-    {{ homeTeam().name }} vs {{ awayTeam().name }} &mdash; {{ proposedPlayOrderMsg() }}
-  </p>
+  <h2>S7. Proposed play order</h2>
+  <p class="hint-text">{{ homeTeam().name }} vs {{ awayTeam().name }}</p>
 
   <ol class="match-list play-order-list">
     @for (row of rows(); track row.label) {

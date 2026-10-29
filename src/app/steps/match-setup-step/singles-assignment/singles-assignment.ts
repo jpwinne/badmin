@@ -70,6 +70,13 @@ export class SinglesAssignment {
     this.slotChange.emit({ index, playerId: id || null });
   }
 
+  getNonSelectedInOtherSlotPlayers(selectedPlayerForThisSlot: string | null): TeamPlayer[] {
+    let currentSlots = this.slots();
+    return this.players().filter(
+      (p) => p.id == selectedPlayerForThisSlot || currentSlots.indexOf(p.id) == -1,
+    );
+  }
+
   private mandatorySlotsFilled(): boolean {
     const slots = this.slots();
     for (let i = 0; i < this.mandatorySlots(); i++) {

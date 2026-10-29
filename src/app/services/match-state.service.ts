@@ -34,7 +34,6 @@ function emptyTeam(defaultName: string): TeamState {
     players: [],
     playersCompleted: false,
     setup: emptySetup(),
-    originalSetup: emptySetup(),
   };
 }
 
@@ -91,8 +90,9 @@ export class MatchStateService {
 
   constructor() {
     effect(() => {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.stateSignal()));
-      console.log(JSON.stringify(this.stateSignal(), null, 2));
+      let matchStateSignal = this.stateSignal();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(matchStateSignal));
+      console.log(JSON.stringify(matchStateSignal, null, 2));
     });
   }
 
@@ -138,8 +138,8 @@ export class MatchStateService {
     this.stateSignal.update((s) => ({
       ...s,
       step: 9,
-      homeTeam: { ...s.homeTeam, originalSetup: s.homeTeam.setup },
-      awayTeam: { ...s.awayTeam, originalSetup: s.awayTeam.setup },
+      homeTeam: { ...s.homeTeam },
+      awayTeam: { ...s.awayTeam },
     }));
   }
 

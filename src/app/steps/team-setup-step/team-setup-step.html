@@ -1,4 +1,5 @@
 <div class="card">
+  <!-- step 2 (home) or step 4 (away) team players choosing (not matches yet) -->
   <h2>{{ stepLabel() }}. {{ side() === 'home' ? 'Home' : 'Away' }} team players</h2>
 
   <app-team-name-input [name]="team().name" (nameChange)="setName($event)" />

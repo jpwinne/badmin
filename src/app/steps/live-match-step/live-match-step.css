@@ -46,6 +46,11 @@
   text-decoration: line-through;
 }
 
+.strike-through {
+  color: #c62828;
+  text-decoration: line-through; 
+}
+
 .match-detail select {
   margin: 0.15rem 0.3rem 0.15rem 0;
   padding: 0.2rem;
@@ -80,3 +85,4 @@
     grid-template-columns: 1fr;
   }
 }
+

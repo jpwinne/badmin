@@ -26,7 +26,6 @@ function team(setup: Partial<TeamMatchSetup>): TeamState {
     players: [],
     playersCompleted: true,
     setup: { ...emptySetup(), ...setup },
-    originalSetup: { ...emptySetup(), ...setup },
   };
 }
 

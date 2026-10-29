@@ -4,6 +4,7 @@ import {
   MatchCategory,
   MatchSlotRef,
   PlayedMatchRecord,
+  TeamMatchSetup,
   TeamSide,
   TeamState,
 } from '../../models/match-state.model';
@@ -56,10 +57,21 @@ export interface RemainingRow {
 
 /** One rendered entry of the already-played list (S8.1 / S8.2). */
 export interface PlayedRow {
+  // e.g. HD2
   id: string;
+  // e.g. HD2
   label: string;
+  // to be shown in strike through mode (original first player)
+  preHome: string;
+  // the home team players
   home: string;
+  // to be shown in strike through mode (original second player)
+  postHome: string;
+  // same for away players
+  preAway: string;
   away: string;
+  postAway: string;
+  // can we undo this now
   canUndo: boolean;
   eventOrderId: number; // this should have an event orderId, such that we can order injuries and played matches
 }
@@ -277,14 +289,163 @@ export class LiveMatchStep {
       ++eventOrderId;
     }
     let label = labelFor(record, this.competitionType());
+    let preHome: string | null = '';
+    let postHome: string | null = '';
+    let preAway: string | null = '';
+    let postAway: string | null = '';
+    let homeTeam = this.homeTeam();
+    let homeTeamState: TeamMatchSetup = homeTeam.setup;
+    let awayTeam = this.awayTeam();
+    let awayTeamState: TeamMatchSetup = awayTeam.setup;
+    // need to verify with setup
+    switch (record.category) {
+      case 'menDoubles':
+        preHome =
+          record.homeIds[0] != null &&
+          homeTeamState.menDoubles[record.index].player1Id != record.homeIds[0]
+            ? homeTeamState.menDoubles[record.index].player1Id
+            : '';
+        postHome =
+          record.homeIds[1] != null &&
+          homeTeamState.menDoubles[record.index].player2Id != record.homeIds[1]
+            ? homeTeamState.menDoubles[record.index].player2Id
+            : '';
+        preAway =
+          record.awayIds[0] != null &&
+          awayTeamState.menDoubles[record.index].player1Id != record.awayIds[0]
+            ? awayTeamState.menDoubles[record.index].player1Id
+            : '';
+        postAway =
+          record.awayIds[1] != null &&
+          awayTeamState.menDoubles[record.index].player2Id != record.awayIds[1]
+            ? awayTeamState.menDoubles[record.index].player2Id
+            : '';
+        preHome = this.getPlayerDoubleInfo(preHome, homeTeam.players);
+        postHome = this.getPlayerDoubleInfo(postHome, homeTeam.players);
+        preAway = this.getPlayerDoubleInfo(preAway, awayTeam.players);
+        postAway = this.getPlayerDoubleInfo(postAway, awayTeam.players);
+        break;
+      case 'womenDoubles':
+        preHome =
+          record.homeIds[0] != null &&
+          homeTeamState.womenDoubles[record.index].player1Id != record.homeIds[0]
+            ? homeTeamState.womenDoubles[record.index].player1Id
+            : '';
+        postHome =
+          record.homeIds[1] != null &&
+          homeTeamState.womenDoubles[record.index].player2Id != record.homeIds[1]
+            ? homeTeamState.womenDoubles[record.index].player2Id
+            : '';
+        preAway =
+          record.awayIds[0] != null &&
+          awayTeamState.womenDoubles[record.index].player1Id != record.awayIds[0]
+            ? awayTeamState.womenDoubles[record.index].player1Id
+            : '';
+        postAway =
+          record.awayIds[1] != null &&
+          awayTeamState.womenDoubles[record.index].player2Id != record.awayIds[1]
+            ? awayTeamState.womenDoubles[record.index].player2Id
+            : '';
+        preHome = this.getPlayerDoubleInfo(preHome, homeTeam.players);
+        postHome = this.getPlayerDoubleInfo(postHome, homeTeam.players);
+        preAway = this.getPlayerDoubleInfo(preAway, awayTeam.players);
+        postAway = this.getPlayerDoubleInfo(postAway, awayTeam.players);
+        break;
+      case 'mixedDoubles':
+        preHome =
+          record.homeIds[0] != null &&
+          homeTeamState.mixedDoubles[record.index].maleId != record.homeIds[0]
+            ? homeTeamState.mixedDoubles[record.index].maleId
+            : '';
+        postHome =
+          record.homeIds[1] != null &&
+          homeTeamState.mixedDoubles[record.index].femaleId != record.homeIds[1]
+            ? homeTeamState.mixedDoubles[record.index].femaleId
+            : '';
+        preAway =
+          record.awayIds[0] != null &&
+          awayTeamState.mixedDoubles[record.index].maleId != record.awayIds[0]
+            ? awayTeamState.mixedDoubles[record.index].maleId
+            : '';
+        postAway =
+          record.awayIds[1] != null &&
+          awayTeamState.mixedDoubles[record.index].femaleId != record.awayIds[1]
+            ? awayTeamState.mixedDoubles[record.index].femaleId
+            : '';
+        preHome = this.getPlayerMixedInfo(preHome, homeTeam.players);
+        postHome = this.getPlayerMixedInfo(postHome, homeTeam.players);
+        preAway = this.getPlayerMixedInfo(preAway, awayTeam.players);
+        postAway = this.getPlayerMixedInfo(postAway, awayTeam.players);
+        break;
+      case 'menSingles':
+        preHome =
+          record.homeIds[0] != null && homeTeamState.menSingles[record.index] != record.homeIds[0]
+            ? homeTeamState.menSingles[record.index]
+            : '';
+        preAway =
+          record.awayIds[0] != null && awayTeamState.menSingles[record.index] != record.awayIds[0]
+            ? awayTeamState.menSingles[record.index]
+            : '';
+        preHome = this.getPlayerSingleInfo(preHome, homeTeam.players);
+        preAway = this.getPlayerSingleInfo(preAway, awayTeam.players);
+        break;
+      case 'womenSingles':
+      default:
+        preHome =
+          record.homeIds[0] != null && homeTeamState.womenSingles[record.index] != record.homeIds[0]
+            ? homeTeamState.womenSingles[record.index]
+            : '';
+        preAway =
+          record.awayIds[0] != null && awayTeamState.womenSingles[record.index] != record.awayIds[0]
+            ? awayTeamState.womenSingles[record.index]
+            : '';
+        preHome = this.getPlayerSingleInfo(preHome, homeTeam.players);
+        preAway = this.getPlayerSingleInfo(preAway, awayTeam.players);
+        break;
+    }
+
     return {
       id: label,
       label: label,
+      preHome,
       home: this.snapshotText(record.category, record.homeIds, this.homeTeam().players),
+      postHome,
+      preAway,
       away: this.snapshotText(record.category, record.awayIds, this.awayTeam().players),
+      postAway,
       canUndo: orderIndex === 0 && lastEvent?.type === 'play',
       eventOrderId: eventOrderId,
     };
+  }
+
+  private getPlayerDoubleInfo(id: string | null, players: TeamPlayer[]): string {
+    if (id != null) {
+      let player = players.find((p) => p.id == id);
+      if (player != null) {
+        return player.name + '(' + player.doubleRanking + ')';
+      }
+    }
+    return '';
+  }
+
+  private getPlayerMixedInfo(id: string | null, players: TeamPlayer[]): string {
+    if (id != null) {
+      let player = players.find((p) => p.id == id);
+      if (player != null) {
+        return player.name + '(' + player.mixedRanking + ')';
+      }
+    }
+    return '';
+  }
+
+  private getPlayerSingleInfo(id: string | null, players: TeamPlayer[]): string {
+    if (id != null) {
+      let player = players.find((p) => p.id == id);
+      if (player != null) {
+        return player.name + '(' + player.singleRanking + ')';
+      }
+    }
+    return '';
   }
 
   private buildInjuryRow(injury: InjuryRecord): InjuryRow {

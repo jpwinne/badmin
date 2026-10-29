@@ -1,4 +1,5 @@
 <div class="assignment-slots">
+  <!--slot is just the selected player id -->
   @for (slot of slots(); track $index) {
     <div class="slot-row">
       <span class="slot-label"
@@ -9,7 +10,7 @@
       </span>
       <select (change)="setPlayer($index, $any($event.target).value)">
         <option value="" [selected]="!slot">-- player --</option>
-        @for (p of players(); track p.id) {
+        @for (p of getNonSelectedInOtherSlotPlayers(slot); track p.id) {
           <option [value]="p.id" [selected]="p.id === slot">
             {{ p.name }} ({{ p.singleRanking }})
           </option>

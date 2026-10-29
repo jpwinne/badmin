@@ -297,6 +297,9 @@ export function computeReplacerOptions(
     if (candidateRank == null || candidateRank < injuredRank) {
       return false;
     }
+    if (kind == 'double' || kind == 'mixed') {
+      // TODO need to verify that we don't replace with the other team member
+    }
     if (selectedReplacerId == candidate.id) {
       // already selected, allow as otherwise it disappears due to maxCounts check
       return true;
