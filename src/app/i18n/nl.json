@@ -65,6 +65,8 @@
   "import.partial": "{count} wedstrijden gespeeld",
   "import.lineUpKnown": "Opstellingen gekend: de wedstrijdindelingen worden ook ingevuld.",
   "import.lineUpUnknown": "Nog geen opstellingen: je kiest zelf de spelers en wedstrijden.",
+  "import.lineUpOne": "Enkel de opstelling van {team} is gekend: die wedstrijdindeling wordt ingevuld, de andere ploeg stel je zelf samen.",
+  "import.plannedLineUp": "nog niet gespeeld · opstelling van {team} gekend",
   "import.players": "{home} + {away} spelers",
   "import.skipped": "{count} ploegspeler(s) zonder gekende naam of klassement worden weggelaten.",
   "import.replaceWarning": "Importeren vervangt het huidige type competitie, de ploegen en de wedstrijdindelingen.",

@@ -56,8 +56,10 @@ export interface ImportedEncounter {
   homeScore: number | null;
   awayScore: number | null;
   games: ImportedGame[];
-  /** Players with the names and rankings as they were in this encounter. */
+  /** Players with the names and rankings as they were in the games of this encounter. */
   players: ImportedPlayerInfo[];
+  /** The two team captains (name only). */
+  captains: ImportedPlayerInfo[];
 }
 
 export interface ImportData {
@@ -273,9 +275,13 @@ function parseTeam(raw: Obj | null): ImportedTeam {
   };
 }
 
+/**
+ * A game is decided once it has a winner code (1, 2, or another code such as
+ * 12 for a game nobody won, e.g. a double forfeit) or a set score.
+ */
 function isGamePlayed(game: Obj): boolean {
   const winner = num(game, 'winner');
-  if (winner === 1 || winner === 2) return true;
+  if (winner != null && winner !== 0) return true;
   return [1, 2, 3].some(
     (set) => (num(game, `set${set}Team1`) ?? 0) > 0 || (num(game, `set${set}Team2`) ?? 0) > 0,
   );
@@ -307,13 +313,17 @@ function encounterType(raw: Obj, home: Obj | null, away: Obj | null): Competitio
   );
 }
 
-function encounterPlayers(raw: Obj, games: Obj[]): ImportedPlayerInfo[] {
+/** The team captains: only a name, used for players who never appear in a game. */
+function encounterCaptains(raw: Obj): ImportedPlayerInfo[] {
+  return [obj(raw, 'home', 'homeTeam'), obj(raw, 'away', 'awayTeam')]
+    .map((team) => obj(team, 'captain'))
+    .map((captain) => (captain ? playerInfo(captain) : null))
+    .filter((info): info is ImportedPlayerInfo => !!info);
+}
+
+/** Players with the names and rankings as listed in the games of this encounter. */
+function encounterPlayers(games: Obj[]): ImportedPlayerInfo[] {
   const byId = new Map<string, ImportedPlayerInfo>();
-  const captains = [obj(raw, 'home'), obj(raw, 'away')].map((t) => obj(t, 'captain'));
-  for (const c of captains) {
-    const info = c ? playerInfo(c) : null;
-    if (info) byId.set(info.id, info);
-  }
   for (const game of games) {
     for (const p of objects(game, 'players', 'gamePlayers')) {
       const info = playerInfo(p);
@@ -337,21 +347,25 @@ function parseEncounter(raw: Obj, index: number): ImportedEncounter {
     homeScore: num(raw, 'homeScore', 'scoreHome'),
     awayScore: num(raw, 'awayScore', 'scoreAway'),
     games: games.map(parseGame).sort((a, b) => a.order - b.order),
-    players: encounterPlayers(raw, games),
+    players: encounterPlayers(games),
+    captains: encounterCaptains(raw),
   };
 }
 
 // ----- all players over all encounters -----------------------------------------
 
-/** Merges player infos: later (more recent) values win, but known fields are never lost. */
+/**
+ * Merges player infos: captains first (a name only), then the game players of
+ * each encounter, oldest first, so the most recent rankings win and a name
+ * from a game always beats a captain name. Known fields are never lost.
+ */
 function mergePlayers(encounters: ImportedEncounter[]): Map<string, ImportedPlayerInfo> {
   const players = new Map<string, ImportedPlayerInfo>();
-  for (const encounter of encounters) {
-    for (const info of encounter.players) {
-      const known = players.get(info.id);
-      const defined = Object.fromEntries(Object.entries(info).filter(([, v]) => v != null));
-      players.set(info.id, { ...known, ...defined } as ImportedPlayerInfo);
-    }
+  const infos = [...encounters.flatMap((e) => e.captains), ...encounters.flatMap((e) => e.players)];
+  for (const info of infos) {
+    const known = players.get(info.id);
+    const defined = Object.fromEntries(Object.entries(info).filter(([, v]) => v != null));
+    players.set(info.id, { ...known, ...defined } as ImportedPlayerInfo);
   }
   return players;
 }

@@ -7,6 +7,7 @@ import {
   ImportedPlayerInfo,
 } from './competition-import';
 import { emptySetup } from './empty-setup';
+import { MixedGenderResolver } from './import-genders';
 import { allMatchSlots } from './live-match';
 
 /**
@@ -72,44 +73,11 @@ export function competitionTypeOf(e: ImportedEncounter): CompetitionType {
 
 // ----- genders -------------------------------------------------------------------
 
-/**
- * Mixed competitions rarely state genders, so they are derived: in a mixed
- * double, player 1 is the man and player 2 the woman; all players of a single
- * or a (men's/women's) double share one gender. A gender stated in the data wins.
- */
-function mixedGenders(data: ImportData): Map<string, Gender> {
-  const parent = new Map<string, string>();
-  const find = (id: string): string => {
-    while (parent.has(id) && parent.get(id) !== id) id = parent.get(id)!;
-    return id;
-  };
-  const seeds = new Map<string, Gender>();
-  for (const e of data.encounters.filter((x) => competitionTypeOf(x) === 'mixed')) {
-    for (const g of e.games) {
-      if (g.kind === 'mixed') {
-        g.players.forEach((p) => seeds.set(p.id, p.position === 1 ? 'male' : 'female'));
-      } else if (g.players.length) {
-        const root = find(g.players[0].id);
-        parent.set(root, root);
-        g.players.slice(1).forEach((p) => find(p.id) !== root && parent.set(find(p.id), root));
-      }
-    }
-  }
-  data.players.forEach((info) => info.gender && seeds.set(info.id, info.gender));
-  const groupGender = new Map<string, Gender>();
-  seeds.forEach((gender, id) => groupGender.set(find(id), gender));
-  const result = new Map<string, Gender>();
-  [...parent.keys(), ...seeds.keys()].forEach((id) => {
-    const gender = seeds.get(id) ?? groupGender.get(find(id));
-    if (gender) result.set(id, gender);
-  });
-  return result;
-}
-
 function genderResolver(data: ImportData, type: CompetitionType): GenderOf {
   if (type === 'mixed') {
-    const genders = mixedGenders(data);
-    return (id) => genders.get(id) ?? null;
+    const mixed = data.encounters.filter((e) => competitionTypeOf(e) === 'mixed');
+    const resolver = new MixedGenderResolver(mixed, data.players.values());
+    return (id) => resolver.genderOf(id);
   }
   const fixed: Gender = type === 'men' ? 'male' : 'female';
   return (id) => data.players.get(id)?.gender ?? fixed;
@@ -174,10 +142,28 @@ function toTeamPlayer(
 
 // ----- setups --------------------------------------------------------------------------
 
-function categoryOf(game: ImportedGame, type: CompetitionType, genderOf: GenderOf): MatchCategory {
+/**
+ * In a mixed encounter a double or single belongs to the men or the women by
+ * the (majority) gender of its players; without known genders the standard
+ * order decides: HD, DD and HE1, DE1, HE2, DE2.
+ */
+function isWomensGame(game: ImportedGame, rankInKind: number, genderOf: GenderOf): boolean {
+  const genders = game.players.map((p) => genderOf(p.id)).filter((g) => g !== null);
+  const women = genders.filter((g) => g === 'female').length;
+  if (genders.length && women * 2 !== genders.length) {
+    return women * 2 > genders.length;
+  }
+  return rankInKind % 2 === 1;
+}
+
+function categoryOf(
+  game: ImportedGame,
+  rankInKind: number,
+  type: CompetitionType,
+  genderOf: GenderOf,
+): MatchCategory {
   if (game.kind === 'mixed') return 'mixedDoubles';
-  const female =
-    type === 'women' || (type === 'mixed' && game.players.some((p) => genderOf(p.id) === 'female'));
+  const female = type === 'women' || (type === 'mixed' && isWomensGame(game, rankInKind, genderOf));
   if (game.kind === 'single') return female ? 'womenSingles' : 'menSingles';
   return female ? 'womenDoubles' : 'menDoubles';
 }
@@ -217,8 +203,9 @@ function buildSetups(
   const result: SetupResult = { home: emptySetup(), away: emptySetup(), played: [] };
   const slots = allMatchSlots(type);
   const used = new Map<MatchCategory, number>();
+  const rank = { single: 0, double: 0, mixed: 0 };
   for (const game of e.games) {
-    const category = categoryOf(game, type, genderOf);
+    const category = categoryOf(game, rank[game.kind]++, type, genderOf);
     const index = used.get(category) ?? 0;
     used.set(category, index + 1);
     const ref = slots.find((s) => s.category === category && s.index === index);

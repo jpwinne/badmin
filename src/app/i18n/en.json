@@ -65,6 +65,8 @@
   "import.partial": "{count} games played",
   "import.lineUpKnown": "Line-ups known: the match setups are filled in too.",
   "import.lineUpUnknown": "No line-ups yet: you choose the players and matches yourself.",
+  "import.lineUpOne": "Only the line-up of {team} is known: its match setup is filled in, the other team you set up yourself.",
+  "import.plannedLineUp": "not played yet · line-up of {team} known",
   "import.players": "{home} + {away} players",
   "import.skipped": "{count} team player(s) without a known name or ranking are left out.",
   "import.replaceWarning": "Importing replaces the current competition type, teams and match setups.",

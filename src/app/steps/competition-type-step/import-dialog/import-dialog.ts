@@ -76,7 +76,7 @@ export class ImportDialog {
     if (!plan) return [];
     const lines = [
       msg('import.players', { home: plan.home.players.length, away: plan.away.players.length }),
-      msg(plan.home.setup && plan.away.setup ? 'import.lineUpKnown' : 'import.lineUpUnknown'),
+      this.lineUpMessage(plan),
     ];
     if (plan.skippedPlayers) lines.push(msg('import.skipped', { count: plan.skippedPlayers }));
     return lines;
@@ -137,9 +137,22 @@ export class ImportDialog {
     this.cancelled.emit();
   }
 
+  private lineUpMessage(plan: ImportPlan): Message {
+    if (plan.home.setup && plan.away.setup) return msg('import.lineUpKnown');
+    const known = plan.home.setup ? plan.home : plan.away.setup ? plan.away : null;
+    return known ? msg('import.lineUpOne', { team: known.name }) : msg('import.lineUpUnknown');
+  }
+
   private statusMessage(e: ImportData['encounters'][number]): Message {
     const status = encounterStatus(e);
-    if (status.kind === 'planned') return msg('import.planned');
+    if (status.kind === 'planned') {
+      const sides = ([1, 2] as const).filter((side) =>
+        e.games.some((g) => g.players.some((p) => p.team === side)),
+      );
+      if (sides.length !== 1) return msg('import.planned');
+      const team = sides[0] === 1 ? e.home.name : e.away.name;
+      return msg('import.plannedLineUp', { team });
+    }
     if (status.kind === 'partial') return msg('import.partial', { count: status.playedGames });
     return msg('import.played', { home: e.homeScore ?? '?', away: e.awayScore ?? '?' });
   }

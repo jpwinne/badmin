@@ -70,6 +70,7 @@ Shared UI: `src/app/shared/confirm-dialog` (generic "are you sure?") and `shared
 | `services/play-order.ts` | S7 play order proposal (two courts, no player clashes) |
 | `services/player-storage.service.ts` | player library in localStorage, keys `badmin-player-<id>` (migrates old `male-<name>` keys). Team players keep the library id |
 | `services/competition-import.ts` | S1.1 parser: finds JSON in any text, finds encounters (objects with home/away), players and games |
+| `services/import-genders.ts` | S1.1: derives genders in mixed competitions (same/different-gender relations plus weighted hints: game order, mixed position, stated gender) |
 | `services/import-plan.ts` | S1.1: one encounter -> `ImportPlan` (type, rosters, setups, played slots); `MatchStateService.importMatch` applies it |
 | `services/empty-setup.ts` | `emptySetup()` |
 | `i18n/en.json`, `i18n/nl.json` | **all UI texts**, one flat key→text file per language |
