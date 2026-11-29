@@ -40,3 +40,24 @@
 .import-buttons .btn {
   flex: 1 1 10rem;
 }
+
+.leader-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.6rem;
+  margin-bottom: 0.6rem;
+}
+
+.leader-label {
+  color: #5f6368;
+}
+
+.leader-name {
+  font-weight: 600;
+}
+
+.btn-small {
+  padding: 0.3rem 0.65rem;
+  font-size: 0.85rem;
+}

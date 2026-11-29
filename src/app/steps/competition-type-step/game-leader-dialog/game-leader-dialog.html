@@ -1,0 +1,50 @@
+@if (open()) {
+  <div class="dialog-backdrop" (click)="cancel()">
+    <div
+      class="dialog leader-dialog"
+      (click)="$event.stopPropagation()"
+      role="dialog"
+      aria-modal="true"
+    >
+      <h3>{{ 'leader.title' | t }}</h3>
+      <p class="hint-text">{{ (loading() ? 'leader.loading' : 'leader.hint') | t }}</p>
+
+      @if (options().length) {
+        <input
+          type="search"
+          class="filter-input"
+          [placeholder]="'leader.filter' | t"
+          [value]="filter()"
+          (input)="filter.set($any($event.target).value)"
+        />
+        <ul class="leader-list">
+          @for (option of visibleOptions(); track option.id) {
+            <li>
+              <button type="button" class="leader-option" (click)="choose(option)">
+                <span class="leader-name">{{ option.name }}</span>
+                <span class="leader-matches">{{ option.matches.join(' · ') }}</span>
+              </button>
+            </li>
+          } @empty {
+            <li class="hint-text">{{ 'import.noFilterMatch' | t }}</li>
+          }
+        </ul>
+      }
+
+      @if (errorMessage()) {
+        <p class="error-text">{{ errorMessage()! | t }}</p>
+      }
+
+      <div class="dialog-actions">
+        @if (errorMessage() && !loading()) {
+          <button type="button" class="btn btn-secondary" (click)="load()">
+            {{ 'import.retry' | t }}
+          </button>
+        }
+        <button type="button" class="btn btn-secondary" (click)="cancel()">
+          {{ 'common.cancel' | t }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

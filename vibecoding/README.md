@@ -55,7 +55,7 @@ S1.1 import a competition match from JSON
 
 S1.2 import today's match from badman.app
 
-- S1 shows an 'import from badman' button next to 'import from JSON'. It can only be clicked once a competition type is chosen (a hint says so), which keeps the download small. Its popup loads right away all team matches of today (local calendar day) of that type, over all competitions, from the public GraphQL API of https://badman.app (POST to https://api.badman.app/graphql, no login). The type cannot be filtered on the matches themselves, so the query goes through the competitions of the current season (a season starts in July and is named after that year), their sub-events of the event type (M / F / MX) and their draws, down to the matches of today. This is the only network use of the app, and only on the user's request.
+- S1 shows an 'import from badman' button next to 'import from JSON'. It can only be clicked once a competition type (or a game leader, see S1.5) is chosen (a hint says so), which keeps the download small. Its popup loads right away all team matches of today (local calendar day) of that type, over all competitions, from the public GraphQL API of https://badman.app (POST to https://api.badman.app/graphql, no login). The type cannot be filtered on the matches themselves, so the query goes through the competitions of the current season (a season starts in July and is named after that year), their sub-events of the event type (M / F / MX) and their draws, down to the matches of today. This is the only network use of the app, and only on the user's request.
 - The matches found are listed as in S1.1, with competition and division. From 8 matches on, a search box filters the list on team, club, division or competition (every word must match; case and accents ignored). The last search text is remembered (local storage 'badmin-import-filter').
 - When a match is selected, all matches of both teams in their season are loaded too, so the rosters also hold the players who played for the teams before (reserves). Importing waits for this; if it fails, only today's data is used.
 - When badman.app cannot be reached, an error asks to check the internet connection, with a 'try again' button.
@@ -73,6 +73,13 @@ S1.4 refresh from badman.app
 - A refresh loads only that one encounter again (by its id, about 2 KB). The players' genders, names and rankings the app already has fill what the data lacks (in a mixed competition the genders cannot be derived from one encounter alone). Its scores replace the shown scores, and every game badman shows as played that is not played in the app yet is marked as played (in game order), after all actions already recorded. Injuries, replacements, rearrangements and matches played in the app are kept; nothing is unmarked. These new 'played' actions can be undone like any other.
 - When the live match had not started yet (S6), a refresh with played games starts it (S8), without the S6.1 correction, as on import.
 - Next to the button a short line tells how many matches were newly played, or that the match was not found or badman.app could not be reached.
+
+S1.5 game leader (wedstrijdleider)
+
+- badman.app knows the game leader of most team matches ('gameLeader' / 'gameLeaderId' of an encounter); a leader usually leads a few home matches of the club on a day, of any competition type.
+- S1 shows 'Game leader: <name>' with a 'choose' / 'change' button, and 'clear' when one is chosen. 'Choose' opens a popup that loads the game leaders of today's matches from badman.app (a light query with only team names, about 10 KB), each with the matches he/she leads today, sorted by name, with a search box (name, team or club). Clicking a leader chooses him/her.
+- The chosen leader is remembered apart from the match state (local storage 'badmin-game-leader'), so it stays for the next match day; 'reset all' keeps it.
+- With a game leader chosen, 'import from badman' can be used without a competition type: badman.app is asked only for today's matches of that leader (filter 'gameLeaderId', a few KB). When a type is chosen too, only the matches of that type are listed. Without a leader, the type is needed as in S1.2.
 
 S2 create home team
 

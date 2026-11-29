@@ -108,6 +108,43 @@ export function teamEncountersRequest(teamIds: string[]): GraphQlRequest {
   };
 }
 
+/**
+ * S1.5: the encounters of one game leader on the (local) day of `day`, all
+ * competition types: a leader usually leads a few home matches of the club.
+ */
+export function leaderDayEncountersRequest(day: Date, leaderId: string): GraphQlRequest {
+  const { from, to } = localDayRange(day);
+  return {
+    operationName: 'LeaderDayEncounters',
+    query: encountersQuery('LeaderDayEncounters'),
+    variables: {
+      where: { date: { $and: [{ $gte: from }, { $lte: to }] }, gameLeaderId: leaderId },
+      take: MAX_ROWS,
+      order: [{ direction: 'asc', field: 'date' }],
+    },
+  };
+}
+
+/**
+ * S1.5: the game leaders of all encounters of the day, with only the team
+ * names and types (about 10 KB), to choose a leader from.
+ */
+export function dayGameLeadersRequest(day: Date): GraphQlRequest {
+  const { from, to } = localDayRange(day);
+  return {
+    operationName: 'DayGameLeaders',
+    query: `query DayGameLeaders($where: JSONObject, $take: Int) {
+  encounterCompetitions(where: $where, take: $take) {
+    rows { id home { id name type } away { id name type } gameLeader { id fullName } }
+  }
+}`,
+    variables: {
+      where: { date: { $and: [{ $gte: from }, { $lte: to }] }, gameLeaderId: { $ne: null } },
+      take: MAX_ROWS,
+    },
+  };
+}
+
 /** S1.4: just one encounter, by its id: the refresh of an imported match. */
 export function encounterRequest(encounterId: string): GraphQlRequest {
   return {

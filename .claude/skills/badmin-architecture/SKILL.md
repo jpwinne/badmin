@@ -43,7 +43,7 @@ rearranged.
 
 | step | Spec | Component (`src/app/steps/...`) |
 |---|---|---|
-| 1 | S1 competition type men/women/mixed, S1.1 JSON import, S1.2 today's matches | `competition-type-step` + `import-dialog` |
+| 1 | S1 competition type men/women/mixed, S1.1 JSON import, S1.2 today's matches, S1.5 game leader | `competition-type-step` + `import-dialog`, `game-leader-dialog` |
 | 2 / 4 | S2 / S4 home / away roster | `team-setup-step` (`side` input) + `player-form-dialog`, `player-load-dialog`, `player-list`, `team-name-input` |
 | 3 / 5 | S3 / S5 home / away match setup | `match-setup-step` + `doubles-assignment`, `singles-assignment`, `mixed-doubles-assignment` |
 | 6 | S6 / S6.1 overview + identical-match check | `matches-overview` |
@@ -77,6 +77,8 @@ Shared UI: `src/app/shared/confirm-dialog` (generic "are you sure?") and `shared
 | `services/empty-setup.ts` | `emptySetup()` |
 | `services/match-scores.ts` | S1.3: `scoreText`: the imported set scores of a slot, only while it has the same players |
 | `services/badman-refresh.service.ts` | S1.4: "Refresh from badman" (button in `app.html` on S6/S8): reloads only the encounter in `state.badman` (`encounterRequest` by id; app roster genders fill gaps via `withKnownPlayers`) and calls `MatchStateService.applyBadmanRefresh` (new scores + `play` actions appended for newly played games; existing actions kept) |
+| `services/game-leaders.ts`, `services/game-leader.service.ts` | S1.5: game leaders of today (`gameLeadersOf`), the chosen leader (localStorage `badmin-game-leader`); picker `competition-type-step/game-leader-dialog`. With a leader the badman import uses `leaderDayEncountersRequest` (type optional) |
+| `services/text-search.ts` | `matchesAllWords`: the search boxes (case and accents ignored) |
 | `services/score-display.service.ts` | S1.3: "hide scores" choice (localStorage `badmin-hide-scores`, apart from the match state); the checkbox is in `app.html` on S6/S8 |
 | `i18n/en.json`, `i18n/nl.json` | **all UI texts**, one flat key→text file per language |
 | `i18n/i18n.service.ts`, `i18n/translate.pipe.ts`, `i18n/message.ts` | translation service, `t` / `teamName` pipes, `Message` type |

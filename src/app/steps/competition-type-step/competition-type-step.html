@@ -38,11 +38,24 @@
 
   <!-- S1.2 today's match from badman.app (needs the type: it limits the download), S1.1 JSON -->
   <p class="hint-text import-title">{{ 's1.importOr' | t }}</p>
+  <!-- S1.5: the game leader limits the badman import to his/her matches -->
+  <div class="leader-row">
+    <span class="leader-label">{{ 's1.gameLeader' | t }}</span>
+    <span class="leader-name">{{ gameLeader()?.name ?? ('s1.gameLeaderNone' | t) }}</span>
+    <button type="button" class="btn btn-secondary btn-small" (click)="leaderDialogOpen.set(true)">
+      {{ (gameLeader() ? 's1.gameLeaderChange' : 's1.gameLeaderChoose') | t }}
+    </button>
+    @if (gameLeader()) {
+      <button type="button" class="btn btn-secondary btn-small" (click)="chooseGameLeader(null)">
+        {{ 's1.gameLeaderClear' | t }}
+      </button>
+    }
+  </div>
   <div class="import-buttons">
     <button
       type="button"
       class="btn btn-secondary"
-      [disabled]="!competitionType()"
+      [disabled]="!canImportBadman()"
       (click)="openImport('badman')"
     >
       {{ 's1.importBadman' | t }}
@@ -51,7 +64,9 @@
       {{ 's1.import' | t }}
     </button>
   </div>
-  @if (!competitionType()) {
+  @if (gameLeader()) {
+    <p class="hint-text">{{ 's1.gameLeaderHint' | t: { name: gameLeader()!.name } }}</p>
+  } @else if (!competitionType()) {
     <p class="hint-text">{{ 's1.badmanNeedsType' | t }}</p>
   }
 
@@ -72,9 +87,16 @@
   [open]="importOpen()"
   [source]="importSource()"
   [competitionType]="competitionType()"
+  [gameLeader]="gameLeader()"
   [hasExistingData]="hasExistingTeamData()"
   (imported)="onImported($event)"
   (cancelled)="importOpen.set(false)"
+/>
+
+<app-game-leader-dialog
+  [open]="leaderDialogOpen()"
+  (chosen)="chooseGameLeader($event)"
+  (cancelled)="leaderDialogOpen.set(false)"
 />
 
 <app-confirm-dialog

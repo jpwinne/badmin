@@ -15,6 +15,7 @@ import {
 import { emptySetup } from './empty-setup';
 import { MixedGenderResolver } from './import-genders';
 import { allMatchSlots } from './live-match';
+import { matchesAllWords } from './text-search';
 
 /**
  * S1.1: turns one imported encounter into what the app needs: the competition
@@ -80,12 +81,7 @@ export function formatEncounterDate(iso: string | null): string {
  * team, division or competition name (case and accents ignored).
  */
 export function encounterMatchesFilter(e: ImportedEncounter, filter: string): boolean {
-  const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-  const haystack = fold([e.home.name, e.away.name, e.drawName, e.eventName].join(' '));
-  return fold(filter)
-    .split(/\s+/)
-    .filter(Boolean)
-    .every((word) => haystack.includes(word));
+  return matchesAllWords([e.home.name, e.away.name, e.drawName, e.eventName], filter);
 }
 
 /**

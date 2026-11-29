@@ -1,0 +1,50 @@
+.leader-dialog {
+  max-width: 560px;
+}
+
+.filter-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.45rem 0.5rem;
+  border: 1px solid #c9ccd1;
+  border-radius: 0.35rem;
+  font-size: 0.95rem;
+}
+
+.leader-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.leader-option {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  width: 100%;
+  text-align: left;
+  padding: 0.55rem 0.6rem;
+  margin-bottom: 0.4rem;
+  border: 1px solid #e0e3e7;
+  border-radius: 0.4rem;
+  background: #fff;
+  cursor: pointer;
+  font: inherit;
+}
+
+.leader-option:hover,
+.leader-option:focus-visible {
+  border-color: #1565c0;
+  background: #e8f0fe;
+}
+
+.leader-name {
+  font-weight: 600;
+}
+
+.leader-matches {
+  color: #5f6368;
+  font-size: 0.8rem;
+}

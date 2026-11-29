@@ -66,6 +66,8 @@ export interface ImportedEncounter {
   players: ImportedPlayerInfo[];
   /** The two team captains (name only). */
   captains: ImportedPlayerInfo[];
+  /** S1.5: the game leader (wedstrijdleider), when the data has one. */
+  gameLeader: ImportedPlayerInfo | null;
 }
 
 export interface ImportData {
@@ -385,6 +387,10 @@ function encounterType(raw: Obj, home: Obj | null, away: Obj | null): Competitio
   );
 }
 
+function playerOf(raw: Obj | null): ImportedPlayerInfo | null {
+  return raw ? playerInfo(raw) : null;
+}
+
 /** The team captains: only a name, used for players who never appear in a game. */
 function encounterCaptains(raw: Obj): ImportedPlayerInfo[] {
   return [obj(raw, 'home', 'homeTeam'), obj(raw, 'away', 'awayTeam')]
@@ -422,6 +428,7 @@ function parseEncounter(raw: Obj, index: number): ImportedEncounter {
     games: fixMislabelledGames(games.map(parseGame).sort((a, b) => a.order - b.order)),
     players: encounterPlayers(games),
     captains: encounterCaptains(raw),
+    gameLeader: playerOf(obj(raw, 'gameLeader', 'leader')),
   };
 }
 

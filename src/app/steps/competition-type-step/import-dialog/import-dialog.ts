@@ -5,6 +5,7 @@ import { CompetitionType } from '../../../models/player.model';
 import {
   dayEncountersRequest,
   fetchBadman,
+  leaderDayEncountersRequest,
   teamEncountersRequest,
 } from '../../../services/badman-api';
 import {
@@ -21,6 +22,7 @@ import {
   formatEncounterDate,
   ImportPlan,
 } from '../../../services/import-plan';
+import { GameLeader } from '../../../services/game-leaders';
 import { GenderIcon } from '../../../shared/gender-icon/gender-icon';
 
 /** One selectable encounter in the list. */
@@ -63,6 +65,8 @@ export class ImportDialog {
   readonly source = input<'json' | 'badman'>('json');
   /** S1.2: only today's matches of this competition type are loaded. */
   readonly competitionType = input<CompetitionType | null>(null);
+  /** S1.5: only today's matches of this game leader are loaded (then the type is optional). */
+  readonly gameLeader = input<GameLeader | null>(null);
   /** Shows a warning that the current setup will be replaced. */
   readonly hasExistingData = input(false);
   readonly imported = output<ImportPlan>();
@@ -173,21 +177,32 @@ export class ImportDialog {
     this.errorMessage.set(data.encounters.length ? null : msg('import.errNoMatches'));
   }
 
-  /** S1.2: loads today's encounters of the chosen competition type from badman.app. */
+  /**
+   * S1.2: loads today's encounters of the chosen competition type from
+   * badman.app; S1.5: with a game leader, only that leader's encounters (and of
+   * the chosen type, when one is chosen).
+   */
   async findToday(): Promise<void> {
     const type = this.competitionType();
-    if (!type) return;
+    const leader = this.gameLeader();
+    if (!type && !leader) return;
     this.setText('');
     const generation = this.generation;
     this.loadingDay.set(true);
     try {
-      const answer = await fetchBadman(dayEncountersRequest(new Date(), type));
+      const request = leader
+        ? leaderDayEncountersRequest(new Date(), leader.id)
+        : dayEncountersRequest(new Date(), type!);
+      const answer = await fetchBadman(request);
       if (generation !== this.generation) return;
       const parsed = parseCompetitionData(answer);
-      const encounters = parsed.encounters.filter((e) => competitionTypeOf(e) === type);
+      const encounters = parsed.encounters.filter((e) => !type || competitionTypeOf(e) === type);
       const data = { ...parsed, encounters };
       this.data.set(data);
-      this.errorMessage.set(data.encounters.length ? null : msg('import.errNoToday'));
+      const none = leader
+        ? msg('import.errNoLeaderToday', { name: leader.name })
+        : msg('import.errNoToday');
+      this.errorMessage.set(data.encounters.length ? null : none);
     } catch {
       if (generation === this.generation) this.errorMessage.set(msg('import.errNetwork'));
     } finally {
