@@ -31,7 +31,8 @@ rearranged.
 - One component per step or sub-part. **Methods ≤ 50 lines.**
 - Put step-id references in comments (`/** S8.3.2.2: ... */`).
 - Responsive and mobile-first: it is mostly used on phones.
-- All state lives in `localStorage`. Never add a backend, HTTP calls or NgRx.
+- All state lives in `localStorage`. Never add a backend or NgRx. The only HTTP call is the
+  user-triggered S1.2 "Import from badman" (`services/badman-api.ts`); add no others.
 - Put pure logic in `src/app/services/*.ts` as exported functions, with a `*.spec.ts` next to it.
   Components only build view models.
 - **No hard-coded UI text.** Every visible text comes from a translation key (see Translations).
@@ -42,7 +43,7 @@ rearranged.
 
 | step | Spec | Component (`src/app/steps/...`) |
 |---|---|---|
-| 1 | S1 competition type men/women/mixed, S1.1 JSON import | `competition-type-step` + `import-dialog` |
+| 1 | S1 competition type men/women/mixed, S1.1 JSON import, S1.2 today's matches | `competition-type-step` + `import-dialog` |
 | 2 / 4 | S2 / S4 home / away roster | `team-setup-step` (`side` input) + `player-form-dialog`, `player-load-dialog`, `player-list`, `team-name-input` |
 | 3 / 5 | S3 / S5 home / away match setup | `match-setup-step` + `doubles-assignment`, `singles-assignment`, `mixed-doubles-assignment` |
 | 6 | S6 / S6.1 overview + identical-match check | `matches-overview` |
@@ -69,9 +70,10 @@ Shared UI: `src/app/shared/confirm-dialog` (generic "are you sure?") and `shared
 | `services/match-rows.ts` | S6 read-only row texts |
 | `services/play-order.ts` | S7 play order proposal (two courts, no player clashes) |
 | `services/player-storage.service.ts` | player library in localStorage, keys `badmin-player-<id>` (migrates old `male-<name>` keys). Team players keep the library id |
-| `services/competition-import.ts` | S1.1 parser: finds JSON in any text, finds encounters (objects with home/away), players and games |
+| `services/competition-import.ts` | S1.1 parser: finds JSON in any text (`parseCompetitionText`) or an API answer (`parseCompetitionData`), finds encounters (objects with home/away), players and games; skips unsupported team types (youth) |
+| `services/badman-api.ts` | S1.2: GraphQL requests to api.badman.app (today's encounters of one competition type, via season events -> sub-events -> draws; a team's season) and `fetchBadman`. S1 enables "Import from badman" only once a type is chosen |
 | `services/import-genders.ts` | S1.1: derives genders in mixed competitions (same/different-gender relations plus weighted hints: game order, mixed position, stated gender) |
-| `services/import-plan.ts` | S1.1: one encounter -> `ImportPlan` (type, rosters, setups, played slots); `MatchStateService.importMatch` applies it |
+| `services/import-plan.ts` | S1.1: one encounter -> `ImportPlan` (type, rosters, setups, played slots); `MatchStateService.importMatch` applies it. Also `encounterMatchesFilter` (S1.2 search) |
 | `services/empty-setup.ts` | `emptySetup()` |
 | `i18n/en.json`, `i18n/nl.json` | **all UI texts**, one flat key→text file per language |
 | `i18n/i18n.service.ts`, `i18n/translate.pipe.ts`, `i18n/message.ts` | translation service, `t` / `teamName` pipes, `Message` type |

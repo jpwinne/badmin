@@ -1,12 +1,6 @@
 <div class="card">
   <h2>{{ 's1.title' | t }}</h2>
 
-  <!-- S1.1: import a match from competition JSON -->
-  <button type="button" class="btn btn-secondary import-button" (click)="importOpen.set(true)">
-    {{ 's1.import' | t }}
-  </button>
-  <p class="hint-text">{{ 's1.or' | t }}</p>
-
   <div class="type-options">
     <label class="type-option" [class.selected]="competitionType() === 'men'">
       <input
@@ -42,6 +36,25 @@
     </label>
   </div>
 
+  <!-- S1.2 today's match from badman.app (needs the type: it limits the download), S1.1 JSON -->
+  <p class="hint-text import-title">{{ 's1.importOr' | t }}</p>
+  <div class="import-buttons">
+    <button
+      type="button"
+      class="btn btn-secondary"
+      [disabled]="!competitionType()"
+      (click)="openImport('badman')"
+    >
+      {{ 's1.importBadman' | t }}
+    </button>
+    <button type="button" class="btn btn-secondary" (click)="openImport('json')">
+      {{ 's1.import' | t }}
+    </button>
+  </div>
+  @if (!competitionType()) {
+    <p class="hint-text">{{ 's1.badmanNeedsType' | t }}</p>
+  }
+
   <div class="step-actions">
     <span></span>
     <button
@@ -57,6 +70,8 @@
 
 <app-import-dialog
   [open]="importOpen()"
+  [source]="importSource()"
+  [competitionType]="competitionType()"
   [hasExistingData]="hasExistingTeamData()"
   (imported)="onImported($event)"
   (cancelled)="importOpen.set(false)"

@@ -1,11 +1,22 @@
-import { Component, computed, effect, input, output, signal } from '@angular/core';
+import { Component, computed, effect, input, output, signal, untracked } from '@angular/core';
 import { Message, msg } from '../../../i18n/message';
 import { TranslatePipe } from '../../../i18n/translate.pipe';
 import { CompetitionType } from '../../../models/player.model';
-import { ImportData, parseCompetitionText } from '../../../services/competition-import';
+import {
+  dayEncountersRequest,
+  fetchBadman,
+  teamEncountersRequest,
+} from '../../../services/badman-api';
+import {
+  ImportData,
+  ImportedEncounter,
+  parseCompetitionData,
+  parseCompetitionText,
+} from '../../../services/competition-import';
 import {
   buildImportPlan,
   competitionTypeOf,
+  encounterMatchesFilter,
   encounterStatus,
   formatEncounterDate,
   ImportPlan,
@@ -18,7 +29,7 @@ interface EncounterRow {
   date: string;
   home: string;
   away: string;
-  drawName: string | null;
+  division: string | null;
   type: CompetitionType;
   status: Message;
 }
@@ -29,9 +40,16 @@ const TYPE_ICON: Record<CompetitionType, 'male' | 'female' | 'mixed'> = {
   mixed: 'mixed',
 };
 
+/** S1.2: the last search text, so the user's own club is found again next time. */
+const FILTER_STORAGE_KEY = 'badmin-import-filter';
+
+/** From this many encounters on, a search box is shown above the list. */
+const FILTER_FROM = 8;
+
 /**
- * S1.1: popup to paste (or load from a file) competition JSON, list the team
- * matches found in it and import exactly one of them.
+ * S1.1 / S1.2: popup to find team matches, either today's matches from
+ * badman.app or pasted (or file) competition JSON, list them and import
+ * exactly one of them.
  */
 @Component({
   imports: [TranslatePipe, GenderIcon],
@@ -41,6 +59,10 @@ const TYPE_ICON: Record<CompetitionType, 'male' | 'female' | 'mixed'> = {
 })
 export class ImportDialog {
   readonly open = input(false);
+  /** S1.1 pasted JSON (or a file), or S1.2 today's matches from badman.app. */
+  readonly source = input<'json' | 'badman'>('json');
+  /** S1.2: only today's matches of this competition type are loaded. */
+  readonly competitionType = input<CompetitionType | null>(null);
   /** Shows a warning that the current setup will be replaced. */
   readonly hasExistingData = input(false);
   readonly imported = output<ImportPlan>();
@@ -48,9 +70,20 @@ export class ImportDialog {
 
   readonly text = signal('');
   readonly data = signal<ImportData | null>(null);
+  /** S1.2: the data comes from badman.app, so the teams' other matches can be loaded too. */
+  readonly online = computed(() => this.source() === 'badman');
+  /** S1.2: per encounter id, the season data of both its teams (badman.app). */
+  readonly details = signal<ReadonlyMap<string, ImportData>>(new Map());
+  readonly loadingDay = signal(false);
+  /** S1.2: encounter ids whose teams are being loaded. */
+  readonly pendingTeams = signal<ReadonlySet<string>>(new Set());
+  readonly loadingTeams = computed(() => this.pendingTeams().has(this.selectedId() ?? ''));
   readonly selectedId = signal<string | null>(null);
   readonly errorMessage = signal<Message | null>(null);
+  readonly filter = signal(readStoredFilter());
   readonly typeIcon = TYPE_ICON;
+  /** Bumped on every new search, so answers of an older search are ignored. */
+  private generation = 0;
 
   readonly rows = computed<EncounterRow[]>(() =>
     (this.data()?.encounters ?? []).map((e) => ({
@@ -58,16 +91,29 @@ export class ImportDialog {
       date: formatEncounterDate(e.date),
       home: e.home.name,
       away: e.away.name,
-      drawName: e.drawName,
+      division: [e.eventName, e.drawName].filter(Boolean).join(' · ') || null,
       type: competitionTypeOf(e),
       status: this.statusMessage(e),
     })),
   );
 
+  readonly showFilter = computed(() => this.rows().length >= FILTER_FROM);
+
+  /** The rows matching the search text; the selected row always stays visible. */
+  readonly visibleRows = computed<EncounterRow[]>(() => {
+    const encounters = this.data()?.encounters ?? [];
+    if (!this.showFilter()) return this.rows();
+    return this.rows().filter(
+      (row, i) =>
+        row.id === this.selectedId() || encounterMatchesFilter(encounters[i], this.filter()),
+    );
+  });
+
   /** What importing the selected encounter would give, shown before importing. */
   readonly plan = computed<ImportPlan | null>(() => {
-    const data = this.data();
-    const encounter = data?.encounters.find((e) => e.id === this.selectedId());
+    const id = this.selectedId();
+    const data = (id && this.details().get(id)) || this.data();
+    const encounter = data?.encounters.find((e) => e.id === id);
     return data && encounter ? buildImportPlan(data, encounter) : null;
   });
 
@@ -85,14 +131,19 @@ export class ImportDialog {
   constructor() {
     effect(() => {
       if (this.open()) {
-        this.reset();
+        untracked(() => {
+          this.reset();
+          if (this.online()) void this.findToday();
+        });
       }
     });
   }
 
   setText(value: string): void {
+    this.generation++;
     this.text.set(value);
     this.data.set(null);
+    this.details.set(new Map());
     this.selectedId.set(null);
     this.errorMessage.set(null);
   }
@@ -122,8 +173,44 @@ export class ImportDialog {
     this.errorMessage.set(data.encounters.length ? null : msg('import.errNoMatches'));
   }
 
+  /** S1.2: loads today's encounters of the chosen competition type from badman.app. */
+  async findToday(): Promise<void> {
+    const type = this.competitionType();
+    if (!type) return;
+    this.setText('');
+    const generation = this.generation;
+    this.loadingDay.set(true);
+    try {
+      const answer = await fetchBadman(dayEncountersRequest(new Date(), type));
+      if (generation !== this.generation) return;
+      const parsed = parseCompetitionData(answer);
+      const encounters = parsed.encounters.filter((e) => competitionTypeOf(e) === type);
+      const data = { ...parsed, encounters };
+      this.data.set(data);
+      this.errorMessage.set(data.encounters.length ? null : msg('import.errNoToday'));
+    } catch {
+      if (generation === this.generation) this.errorMessage.set(msg('import.errNetwork'));
+    } finally {
+      if (generation === this.generation) this.loadingDay.set(false);
+    }
+  }
+
+  setFilter(value: string): void {
+    this.filter.set(value);
+    try {
+      localStorage.setItem(FILTER_STORAGE_KEY, value);
+    } catch {
+      // Storage full or blocked: the filter just is not remembered.
+    }
+  }
+
   select(id: string): void {
     this.selectedId.set(id);
+    this.errorMessage.set(null);
+    const encounter = this.data()?.encounters.find((e) => e.id === id);
+    if (this.online() && encounter && !this.details().has(id) && !this.pendingTeams().has(id)) {
+      void this.loadTeams(encounter);
+    }
   }
 
   confirm(): void {
@@ -137,13 +224,36 @@ export class ImportDialog {
     this.cancelled.emit();
   }
 
+  /**
+   * S1.2: today's data only knows the teams' base players. The season of both
+   * teams adds who played for them before (reserves) and their genders.
+   */
+  private async loadTeams(e: ImportedEncounter): Promise<void> {
+    const teamIds = [e.home.id, e.away.id].filter((id): id is string => !!id);
+    if (!teamIds.length) return;
+    const generation = this.generation;
+    this.pendingTeams.update((ids) => new Set(ids).add(e.id));
+    try {
+      const data = parseCompetitionData(await fetchBadman(teamEncountersRequest(teamIds)));
+      if (generation === this.generation && data.encounters.some((x) => x.id === e.id)) {
+        this.details.update((map) => new Map(map).set(e.id, data));
+      }
+    } catch {
+      if (generation === this.generation && this.selectedId() === e.id) {
+        this.errorMessage.set(msg('import.errTeams'));
+      }
+    } finally {
+      this.pendingTeams.update((ids) => new Set([...ids].filter((id) => id !== e.id)));
+    }
+  }
+
   private lineUpMessage(plan: ImportPlan): Message {
     if (plan.home.setup && plan.away.setup) return msg('import.lineUpKnown');
     const known = plan.home.setup ? plan.home : plan.away.setup ? plan.away : null;
     return known ? msg('import.lineUpOne', { team: known.name }) : msg('import.lineUpUnknown');
   }
 
-  private statusMessage(e: ImportData['encounters'][number]): Message {
+  private statusMessage(e: ImportedEncounter): Message {
     const status = encounterStatus(e);
     if (status.kind === 'planned') {
       const sides = ([1, 2] as const).filter((side) =>
@@ -158,9 +268,16 @@ export class ImportDialog {
   }
 
   private reset(): void {
-    this.text.set('');
-    this.data.set(null);
-    this.selectedId.set(null);
-    this.errorMessage.set(null);
+    this.setText('');
+    this.loadingDay.set(false);
+    this.pendingTeams.set(new Set());
+  }
+}
+
+function readStoredFilter(): string {
+  try {
+    return localStorage.getItem(FILTER_STORAGE_KEY) ?? '';
+  } catch {
+    return '';
   }
 }

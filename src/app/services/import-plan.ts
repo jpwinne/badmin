@@ -65,6 +65,19 @@ export function formatEncounterDate(iso: string | null): string {
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+/**
+ * S1.2: does the encounter match a search text? Every word must occur in a
+ * team, division or competition name (case and accents ignored).
+ */
+export function encounterMatchesFilter(e: ImportedEncounter, filter: string): boolean {
+  const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const haystack = fold([e.home.name, e.away.name, e.drawName, e.eventName].join(' '));
+  return fold(filter)
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((word) => haystack.includes(word));
+}
+
 /** Best guess of the competition type: the data's own code, else whether mixed games exist. */
 export function competitionTypeOf(e: ImportedEncounter): CompetitionType {
   if (e.competitionType) return e.competitionType;

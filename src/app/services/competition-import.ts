@@ -43,6 +43,8 @@ export interface ImportedTeam {
   name: string;
   /** Ids of the team's base players (often without name or ranking). */
   playerIds: string[];
+  /** What the data tells about those base players (badman.app: name, gender, ranking). */
+  players: ImportedPlayerInfo[];
 }
 
 /** One team encounter (8 games between two teams on one date). */
@@ -50,6 +52,8 @@ export interface ImportedEncounter {
   id: string;
   date: string | null;
   drawName: string | null;
+  /** The competition, e.g. "PBO Competitie 2026-2027". */
+  eventName: string | null;
   competitionType: CompetitionType | null;
   home: ImportedTeam;
   away: ImportedTeam;
@@ -67,6 +71,8 @@ export interface ImportData {
   encounters: ImportedEncounter[];
   /** All players over all encounters; rankings of the most recent encounter win. */
   players: Map<string, ImportedPlayerInfo>;
+  /** Encounters left out because the app cannot set them up (e.g. youth competitions). */
+  unsupported: number;
 }
 
 // ----- small, forgiving field readers -----------------------------------
@@ -228,6 +234,18 @@ function gameKindFromCode(code: string | null, playerCount: number): ImportGameK
   return playerCount <= 2 ? 'single' : 'double';
 }
 
+/** Searches a (small) object tree for the first object held by one of the fields. */
+function findObject(value: unknown, ...keys: string[]): Obj | null {
+  if (!isObj(value)) return null;
+  const direct = obj(value, ...keys);
+  if (direct) return direct;
+  for (const child of Object.values(value)) {
+    const found = findObject(child, ...keys);
+    if (found) return found;
+  }
+  return null;
+}
+
 /** Searches a (small) object tree for the first value of a field, e.g. `eventType`. */
 function findField(value: unknown, key: string, depth = 0): string | null {
   if (!isObj(value) || depth > 6) return null;
@@ -255,9 +273,11 @@ function playerInfo(raw: Obj): ImportedPlayerInfo | null {
     name: str(p, 'fullName', 'name', 'displayName') ?? (joined || null),
     gender: genderFromCode(str(p, 'gender', 'sex')),
   };
-  const single = num(p, 'single', 'singleRanking', 'singles');
-  const double = num(p, 'double', 'doubleRanking', 'doubles');
-  const mixed = num(p, 'mix', 'mixed', 'mixedRanking');
+  // badman.app team players: the current ranking is in rankingLastPlaces[0].
+  const ranking = { ...objects(p, 'rankingLastPlaces', 'rankingPlaces', 'rankings')[0], ...p };
+  const single = num(ranking, 'single', 'singleRanking', 'singles');
+  const double = num(ranking, 'double', 'doubleRanking', 'doubles');
+  const mixed = num(ranking, 'mix', 'mixed', 'mixedRanking');
   if (single != null) info.singleRanking = single;
   if (double != null) info.doubleRanking = double;
   if (mixed != null) info.mixedRanking = mixed;
@@ -266,12 +286,13 @@ function playerInfo(raw: Obj): ImportedPlayerInfo | null {
 
 function parseTeam(raw: Obj | null): ImportedTeam {
   const players = objects(raw, 'players', 'entries')
-    .map((p) => str({ ...p, ...(obj(p, 'player') ?? {}) }, 'id', 'playerId'))
-    .filter((id): id is string => !!id);
+    .map(playerInfo)
+    .filter((info): info is ImportedPlayerInfo => !!info);
   return {
     id: str(raw, 'id'),
     name: str(raw, 'name', 'teamName', 'abbreviation') ?? '',
-    playerIds: [...new Set(players)],
+    playerIds: [...new Set(players.map((p) => p.id))],
+    players,
   };
 }
 
@@ -302,6 +323,43 @@ function parseGame(raw: Obj, index: number): ImportedGame {
     players,
     played: isGamePlayed(raw),
   };
+}
+
+/** The game kinds of a mixed encounter in the standard order: HD, DD, HE1, DE1, HE2, DE2, MD1-2. */
+const MIXED_KINDS: ImportGameKind[] = [
+  'double',
+  'double',
+  'single',
+  'single',
+  'single',
+  'single',
+  'mixed',
+  'mixed',
+];
+
+/**
+ * S1.1: some mixed encounters label all 8 games as mixed (a data error). A mixed
+ * encounter has only 2 mixed doubles, so the kinds are then taken from the
+ * standard order; a game with at most one player per team is a single anyway.
+ */
+function fixMislabelledGames(games: ImportedGame[]): ImportedGame[] {
+  if (games.length !== 8 || games.filter((g) => g.kind === 'mixed').length <= 2) return games;
+  return games.map((game, i) => ({
+    ...game,
+    kind: game.players.length && game.players.length <= 2 ? 'single' : MIXED_KINDS[i],
+  }));
+}
+
+/**
+ * S1.1: encounters the app cannot set up: a team type it does not know (e.g.
+ * NATIONAL, used for youth teams that play other games) or more than 8 games.
+ */
+function isUnsupported(raw: Obj): boolean {
+  const teams = [obj(raw, 'home', 'homeTeam'), obj(raw, 'away', 'awayTeam')];
+  const types = teams.map((t) => str(t, 'type')).filter((t): t is string => !!t);
+  return (
+    types.some((t) => !competitionTypeFromCode(t)) || objects(raw, 'games', 'matches').length > 8
+  );
 }
 
 function encounterType(raw: Obj, home: Obj | null, away: Obj | null): CompetitionType | null {
@@ -341,12 +399,13 @@ function parseEncounter(raw: Obj, index: number): ImportedEncounter {
     id: str(raw, 'id') ?? `encounter-${index + 1}`,
     date: str(raw, 'date', 'startDate', 'playedAt'),
     drawName: str(obj(raw, 'drawCompetition', 'draw'), 'name'),
+    eventName: str(findObject(raw, 'eventCompetition', 'event'), 'name'),
     competitionType: encounterType(raw, home, away),
     home: parseTeam(home),
     away: parseTeam(away),
     homeScore: num(raw, 'homeScore', 'scoreHome'),
     awayScore: num(raw, 'awayScore', 'scoreAway'),
-    games: games.map(parseGame).sort((a, b) => a.order - b.order),
+    games: fixMislabelledGames(games.map(parseGame).sort((a, b) => a.order - b.order)),
     players: encounterPlayers(games),
     captains: encounterCaptains(raw),
   };
@@ -357,11 +416,16 @@ function parseEncounter(raw: Obj, index: number): ImportedEncounter {
 /**
  * Merges player infos: captains first (a name only), then the game players of
  * each encounter, oldest first, so the most recent rankings win and a name
- * from a game always beats a captain name. Known fields are never lost.
+ * from a game always beats a captain name. Team players come last: when they
+ * have a ranking (badman.app), it is the current one. Known fields are never lost.
  */
 function mergePlayers(encounters: ImportedEncounter[]): Map<string, ImportedPlayerInfo> {
   const players = new Map<string, ImportedPlayerInfo>();
-  const infos = [...encounters.flatMap((e) => e.captains), ...encounters.flatMap((e) => e.players)];
+  const infos = [
+    ...encounters.flatMap((e) => e.captains),
+    ...encounters.flatMap((e) => e.players),
+    ...encounters.flatMap((e) => [...e.home.players, ...e.away.players]),
+  ];
   for (const info of infos) {
     const known = players.get(info.id);
     const defined = Object.fromEntries(Object.entries(info).filter(([, v]) => v != null));
@@ -381,13 +445,19 @@ function byDate(a: ImportedEncounter, b: ImportedEncounter): number {
  */
 export function parseCompetitionText(text: string): ImportData | null {
   const values = extractJsonValues(text);
-  if (!values.length) return null;
+  return values.length ? parseCompetitionData(values) : null;
+}
+
+/** S1.1 / S1.2: all encounters and players in already parsed JSON (e.g. an API response). */
+export function parseCompetitionData(value: unknown): ImportData {
   const raw: Obj[] = [];
-  values.forEach((v) => collectEncounters(v, raw));
+  collectEncounters(value, raw);
+  const unsupported = new Set(raw.filter(isUnsupported).map((r, i) => str(r, 'id') ?? `${i}`));
   const seen = new Set<string>();
   const encounters = raw
+    .filter((r) => !isUnsupported(r))
     .map(parseEncounter)
     .filter((e) => !seen.has(e.id) && !!seen.add(e.id))
     .sort(byDate);
-  return { encounters, players: mergePlayers(encounters) };
+  return { encounters, players: mergePlayers(encounters), unsupported: unsupported.size };
 }

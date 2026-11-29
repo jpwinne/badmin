@@ -8,7 +8,10 @@ import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
 import { GenderIcon } from '../../shared/gender-icon/gender-icon';
 import { ImportDialog } from './import-dialog/import-dialog';
 
-/** S1: select the type of competition match (men, woman or mixed), or import one (S1.1). */
+/**
+ * S1: select the type of competition match (men, woman or mixed), or import one
+ * (S1.1 JSON, S1.2 today's match of the chosen type from badman.app).
+ */
 @Component({
   imports: [GenderIcon, ConfirmDialog, ImportDialog, TranslatePipe],
   selector: 'app-competition-type-step',
@@ -24,6 +27,7 @@ export class CompetitionTypeStep {
   readonly awayTeam = this.matchState.awayTeam;
   readonly confirmChangeOpen = signal(false);
   readonly importOpen = signal(false);
+  readonly importSource = signal<'json' | 'badman'>('json');
   private pendingType: CompetitionType | null = null;
 
   select(type: CompetitionType): void {
@@ -49,6 +53,13 @@ export class CompetitionTypeStep {
   cancelChange(): void {
     this.pendingType = null;
     this.confirmChangeOpen.set(false);
+  }
+
+  /** S1.1 JSON import, or S1.2 today's matches of the chosen type from badman.app. */
+  openImport(source: 'json' | 'badman'): void {
+    if (source === 'badman' && !this.competitionType()) return;
+    this.importSource.set(source);
+    this.importOpen.set(true);
   }
 
   /** S1.1: imported players also go to the library (by id), so they can be loaded again later. */

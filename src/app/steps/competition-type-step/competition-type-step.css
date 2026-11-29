@@ -27,6 +27,16 @@
   accent-color: #1565c0;
 }
 
-.import-button {
-  width: 100%;
+.import-title {
+  margin-bottom: 0.4rem;
+}
+
+.import-buttons {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.import-buttons .btn {
+  flex: 1 1 10rem;
 }

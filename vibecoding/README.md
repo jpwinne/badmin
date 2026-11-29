@@ -40,7 +40,7 @@ S1 select the type of competition match (men, woman or mixed)
 
 S1.1 import a competition match from JSON
 
-- S1 shows an 'import' button. Its popup accepts pasted text (or a file) holding competition JSON, e.g. the GraphQL response of the competition website ('encounterCompetitions.rows').
+- S1 shows, below the competition types, an 'import from JSON' button. Its popup accepts pasted text (or a file) holding competition JSON, e.g. the GraphQL response of the competition website ('encounterCompetitions.rows').
 - The parser is flexible: text around the JSON is ignored, any object with a 'home' and an 'away' team counts as a team match (encounter), and all irrelevant fields are ignored.
 - All team matches found are listed (date, teams, division, played score or 'not played yet'); the user selects exactly one to import.
 - Competition type: from the team type / event type (M = men, F = women, MX = mixed). Game order per type: men HD1-4 then HE1-4; women DD1-4 then DE1-4; mixed HD, DD, HE1, DE1, HE2, DE2, MD1, MD2. Player names and rankings come from the games; the most recent encounter gives the rankings. In a mixed competition the genders are derived: players of a single or a men's/women's double share one gender, mixed partners differ, and the standard mixed game order (HD, DD, HE1, DE1, HE2, DE2, MD1, MD2) tells which group is male or female. The player number in a mixed double (usually 1 = man) only counts as a weak hint, since submitted line-ups sometimes list the woman first.
@@ -49,6 +49,16 @@ S1.1 import a competition match from JSON
 - With known line-ups (games with players), the rosters are the players who played, and both match setups are filled in (games in order: HD1..HD4, HE1..HE4, etc.). Games already played are marked as played in S8, and the app opens S8; with line-ups but nothing played, it opens S6.
 - Without line-ups (not played yet), a roster holds the team's base players plus everybody who played for that team in another encounter of the JSON; the app opens S2. Players without a known name or ranking are left out.
 - Imported players are saved to the player library under their player id.
+- Team matches of youth or other competitions the app cannot set up (team type other than M / F / MX, e.g. NATIONAL, or more than 8 games) are not listed; the list says how many were left out.
+- Some mixed team matches label all 8 games as mixed: the game kinds are then taken from the standard mixed order (a game with one player per team is a single).
+- Team players listed with a name, gender and ranking (badman.app) are used as they are: their ranking is the current one.
+
+S1.2 import today's match from badman.app
+
+- S1 shows an 'import from badman' button next to 'import from JSON'. It can only be clicked once a competition type is chosen (a hint says so), which keeps the download small. Its popup loads right away all team matches of today (local calendar day) of that type, over all competitions, from the public GraphQL API of https://badman.app (POST to https://api.badman.app/graphql, no login). The type cannot be filtered on the matches themselves, so the query goes through the competitions of the current season (a season starts in July and is named after that year), their sub-events of the event type (M / F / MX) and their draws, down to the matches of today. This is the only network use of the app, and only on the user's request.
+- The matches found are listed as in S1.1, with competition and division. From 8 matches on, a search box filters the list on team, club, division or competition (every word must match; case and accents ignored). The last search text is remembered (local storage 'badmin-import-filter').
+- When a match is selected, all matches of both teams in their season are loaded too, so the rosters also hold the players who played for the teams before (reserves). Importing waits for this; if it fails, only today's data is used.
+- When badman.app cannot be reached, an error asks to check the internet connection, with a 'try again' button.
 
 S2 create home team
 

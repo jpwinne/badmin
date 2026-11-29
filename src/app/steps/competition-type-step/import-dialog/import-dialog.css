@@ -88,3 +88,17 @@
   font-size: 0.85rem;
   margin: 0.4rem 0;
 }
+
+.filter-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.45rem 0.5rem;
+  border: 1px solid #c9ccd1;
+  border-radius: 0.35rem;
+  font-size: 0.95rem;
+}
+
+.encounter-list {
+  max-height: 45vh;
+  overflow-y: auto;
+}

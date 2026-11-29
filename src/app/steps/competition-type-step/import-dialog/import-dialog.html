@@ -6,13 +6,19 @@
       role="dialog"
       aria-modal="true"
     >
-      <h3>{{ 'import.title' | t }}</h3>
+      <h3>{{ (online() ? 'import.titleBadman' : 'import.title') | t }}</h3>
 
-      @if (!data()?.encounters?.length) {
+      @if (online() && !data()?.encounters?.length) {
+        <!-- S1.2: today's matches from badman.app -->
+        @if (loadingDay()) {
+          <p class="hint-text">{{ 'import.loadingDay' | t }}</p>
+        }
+      } @else if (!data()?.encounters?.length) {
+        <!-- S1.1: pasted JSON or a file -->
         <p class="hint-text">{{ 'import.hint' | t }}</p>
         <textarea
           class="json-input"
-          rows="8"
+          rows="6"
           spellcheck="false"
           [placeholder]="'import.placeholder' | t"
           [value]="text()"
@@ -38,8 +44,20 @@
         </div>
       } @else {
         <p>{{ 'import.pick' | t: { count: rows().length } }}</p>
+        @if (data()!.unsupported) {
+          <p class="hint-text">{{ 'import.unsupported' | t: { count: data()!.unsupported } }}</p>
+        }
+        @if (showFilter()) {
+          <input
+            type="search"
+            class="filter-input"
+            [placeholder]="'import.filter' | t"
+            [value]="filter()"
+            (input)="setFilter($any($event.target).value)"
+          />
+        }
         <ul class="encounter-list">
-          @for (row of rows(); track row.id) {
+          @for (row of visibleRows(); track row.id) {
             <li>
               <label class="encounter-row" [class.selected]="row.id === selectedId()">
                 <input
@@ -55,19 +73,25 @@
                   </span>
                   <span class="encounter-meta">
                     {{ row.date }}
-                    @if (row.drawName) {
-                      · {{ row.drawName }}
+                    @if (row.division) {
+                      · {{ row.division }}
                     }
                     · {{ row.status | t }}
                   </span>
                 </span>
               </label>
             </li>
+          } @empty {
+            <li class="hint-text">{{ 'import.noFilterMatch' | t }}</li>
           }
         </ul>
 
-        @for (line of planSummary(); track $index) {
-          <p class="hint-text summary-line">{{ line | t }}</p>
+        @if (loadingTeams()) {
+          <p class="hint-text summary-line">{{ 'import.loadingTeams' | t }}</p>
+        } @else {
+          @for (line of planSummary(); track $index) {
+            <p class="hint-text summary-line">{{ line | t }}</p>
+          }
         }
         @if (hasExistingData()) {
           <p class="warning-text">{{ 'import.replaceWarning' | t }}</p>
@@ -79,7 +103,12 @@
       }
 
       <div class="dialog-actions">
-        @if (data()?.encounters?.length) {
+        @if (online() && !loadingDay() && !data()?.encounters?.length) {
+          <button type="button" class="btn btn-secondary" (click)="findToday()">
+            {{ 'import.retry' | t }}
+          </button>
+        }
+        @if (!online() && data()?.encounters?.length) {
           <button type="button" class="btn btn-secondary" (click)="setText(text())">
             {{ 'common.back' | t }}
           </button>
@@ -88,7 +117,12 @@
           {{ 'common.cancel' | t }}
         </button>
         @if (data()?.encounters?.length) {
-          <button type="button" class="btn btn-primary" [disabled]="!plan()" (click)="confirm()">
+          <button
+            type="button"
+            class="btn btn-primary"
+            [disabled]="!plan() || loadingTeams()"
+            (click)="confirm()"
+          >
             {{ 'import.import' | t }}
           </button>
         }
