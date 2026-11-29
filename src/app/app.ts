@@ -1,4 +1,7 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, ElementRef, inject, signal } from '@angular/core';
+import { App as CapacitorApp } from '@capacitor/app';
+import { Capacitor, PluginListenerHandle } from '@capacitor/core';
+import { previousStep } from './services/back-navigation';
 import { MatchStateService } from './services/match-state.service';
 import { I18nService, Language, LANGUAGES } from './i18n/i18n.service';
 import { TranslatePipe } from './i18n/translate.pipe';
@@ -45,6 +48,42 @@ export class App {
   readonly actionCount = computed(() => this.matchState.live().actions.length);
   readonly setupChangePending = this.matchState.setupChangePending;
   readonly setupRevision = this.matchState.setupRevision;
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  constructor() {
+    if (Capacitor.isNativePlatform()) {
+      this.listenToBackButton();
+    }
+  }
+
+  /**
+   * Android hardware back button. Without a handler it closes the app, because the
+   * wizard has no browser history. It closes the topmost popup first, then goes to the
+   * previous step (like the on-screen Back button); on S1 it moves the app to the background.
+   */
+  handleBackButton(): void {
+    const backdrops = this.host.nativeElement.querySelectorAll<HTMLElement>('.dialog-backdrop');
+    if (backdrops.length > 0) {
+      // Every popup cancels when its backdrop is clicked.
+      backdrops[backdrops.length - 1].click();
+      return;
+    }
+    const previous = previousStep(this.step());
+    if (previous === null) {
+      void CapacitorApp.minimizeApp();
+    } else {
+      this.matchState.goToStep(previous);
+    }
+  }
+
+  private listenToBackButton(): void {
+    let handle: PluginListenerHandle | undefined;
+    void CapacitorApp.addListener('backButton', () => this.handleBackButton()).then((h) => {
+      handle = h;
+    });
+    inject(DestroyRef).onDestroy(() => void handle?.remove());
+  }
 
   setLanguage(language: Language): void {
     this.i18n.setLanguage(language);

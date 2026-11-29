@@ -61,6 +61,7 @@ Shared UI: `src/app/shared/confirm-dialog` (generic "are you sure?") and `shared
 | `models/match-state.model.ts` | the whole persisted state + the live (S8) types |
 | `services/match-state.service.ts` | **the only state holder** (`MatchStateService`, signals + localStorage) |
 | `services/live-replay.ts` | S8 pure reducer: `buildStartMatches`, `replayLive`, `applyAction` |
+| `services/back-navigation.ts` | `previousStep`: target of the Android hardware back button (handled in `app.ts`; keep in sync with each step's Back button) |
 | `services/live-match.ts` | S8 pure helpers: labels, slots, `needsRearrange`, `sidesBlockingPlay`, `unplayedEarlierMatches`, `computeReplacerOptions` |
 | `services/ranking-rules.ts` | rank keys (`doubleRankingKey`, …), order validation, `fix*Order` (S3.4), `sortByRankThenName` (order of **every** player dropdown: S3 setup and S8 replacers) |
 | `services/team-rules.ts` | roster size rules per competition type (S1/S2) |

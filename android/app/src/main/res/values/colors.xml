@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Same dark colour as the web app header (.app-header in src/app/app.css). Shown behind
+         the status bar and navigation bar, which Capacitor keeps outside the web view. -->
+    <color name="systemBarsBackground">#1B1F23</color>
+</resources>

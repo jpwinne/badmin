@@ -8,7 +8,9 @@
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "cap:sync": "ng build && npx cap sync",
-    "cap:android": "ng build && npx cap sync android && npx cap open android"
+    "cap:android": "ng build && npx cap sync android && npx cap open android",
+    "android:apk": "ng build && npx cap sync android && node scripts/android-apk.mjs",
+    "android:run": "ng build && npx cap sync android && npx cap run android"
   },
   "private": true,
   "packageManager": "npm@10.9.9",
@@ -20,6 +22,7 @@
     "@angular/platform-browser": "^22.2.0",
     "@angular/router": "^22.2.0",
     "@capacitor/android": "^8.5.3",
+    "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.5.3",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"

@@ -13,6 +13,9 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- Behind the status and navigation bars: dark, like the app header. The bar icons
+             are made light with SystemBars.style = 'DARK' in capacitor.config.ts. -->
+        <item name="android:windowBackground">@color/systemBarsBackground</item>
     </style>
 
 

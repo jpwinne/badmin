@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { App } from './app';
+import { MatchStateService } from './services/match-state.service';
 
 describe('App', () => {
   beforeEach(async () => {
@@ -21,5 +22,28 @@ describe('App', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('h1')?.textContent).toContain('Badmin');
     expect(compiled.querySelector('app-competition-type-step')).toBeTruthy();
+  });
+
+  describe('Android back button', () => {
+    it('goes to the previous step', async () => {
+      const fixture = TestBed.createComponent(App);
+      const matchState = TestBed.inject(MatchStateService);
+      matchState.goToStep(8);
+      await fixture.whenStable();
+      fixture.componentInstance.handleBackButton();
+      expect(matchState.step()).toBe(6);
+    });
+
+    it('closes an open popup instead of changing the step', async () => {
+      const fixture = TestBed.createComponent(App);
+      const matchState = TestBed.inject(MatchStateService);
+      matchState.goToStep(3);
+      fixture.componentInstance.openResetConfirm();
+      await fixture.whenStable();
+      fixture.componentInstance.handleBackButton();
+      await fixture.whenStable();
+      expect(fixture.componentInstance.resetConfirmOpen()).toBe(false);
+      expect(matchState.step()).toBe(3);
+    });
   });
 });
