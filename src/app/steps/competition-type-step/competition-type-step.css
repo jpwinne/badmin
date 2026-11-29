@@ -61,3 +61,70 @@
   padding: 0.3rem 0.65rem;
   font-size: 0.85rem;
 }
+
+.leader-matches {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 0.6rem;
+}
+
+.leader-match {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.5rem;
+  border: 1px solid #e0e3e7;
+  border-radius: 0.4rem;
+  margin-bottom: 0.4rem;
+  cursor: pointer;
+}
+
+.leader-match.selected {
+  border-color: #1565c0;
+  background: #e8f0fe;
+}
+
+.leader-match input {
+  margin-top: 0.2rem;
+  accent-color: #1565c0;
+}
+
+.leader-match-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.leader-match-teams {
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.leader-match-meta {
+  color: #5f6368;
+  font-size: 0.8rem;
+}
+
+.warning-text {
+  color: #e65100;
+  font-size: 0.85rem;
+  margin: 0.4rem 0;
+}
+
+.day-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.6rem;
+  margin-bottom: 0.6rem;
+}
+
+.day-input {
+  padding: 0.3rem 0.4rem;
+  border: 1px solid #c9ccd1;
+  border-radius: 0.35rem;
+  font: inherit;
+}

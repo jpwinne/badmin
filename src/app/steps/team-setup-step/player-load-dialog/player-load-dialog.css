@@ -1,3 +1,12 @@
+.filter-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.45rem 0.5rem;
+  border: 1px solid #c9ccd1;
+  border-radius: 0.35rem;
+  font-size: 0.95rem;
+}
+
 .player-rows {
   list-style: none;
   padding: 0;

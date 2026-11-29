@@ -1,6 +1,12 @@
 <header class="app-header">
   <h1>Badmin</h1>
   <div class="header-actions">
+    @if (canSwitchGame()) {
+      <!-- S1.7: the game leader follows several matches: switch between them -->
+      <button type="button" class="btn btn-secondary switch-button" (click)="switchOpen.set(true)">
+        ⇄ {{ 'app.switchGame' | t }}
+      </button>
+    }
     <!-- Language switch, available on every page -->
     <select
       class="language-select"
@@ -16,6 +22,8 @@
     </button>
   </div>
 </header>
+
+<app-switch-game-dialog [open]="switchOpen()" (closed)="switchOpen.set(false)" />
 
 <main class="main">
   @if (showRefresh() || showScoreToggle()) {

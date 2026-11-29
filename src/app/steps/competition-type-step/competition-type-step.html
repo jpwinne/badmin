@@ -38,6 +38,16 @@
 
   <!-- S1.2 today's match from badman.app (needs the type: it limits the download), S1.1 JSON -->
   <p class="hint-text import-title">{{ 's1.importOr' | t }}</p>
+  <!-- S1.8: the day whose matches are loaded from badman.app; today when the app is loaded -->
+  <label class="day-row">
+    <span class="leader-label">{{ 's1.matchDay' | t }}</span>
+    <input
+      type="date"
+      class="day-input"
+      [value]="dayValue()"
+      (change)="setDay($any($event.target).value)"
+    />
+  </label>
   <!-- S1.5: the game leader limits the badman import to his/her matches -->
   <div class="leader-row">
     <span class="leader-label">{{ 's1.gameLeader' | t }}</span>
@@ -51,21 +61,75 @@
       </button>
     }
   </div>
+  @if (gameLeader(); as leader) {
+    <!-- S1.5: all of today's matches of the leader (whatever the type), the first one chosen -->
+    @if (leaderMatchesLoading()) {
+      <p class="hint-text">{{ 's1.leaderLoading' | t: { name: leader.name, date: dayText() } }}</p>
+    } @else if (leaderMatchesFailed()) {
+      <p class="error-text">{{ 'import.errNetwork' | t }}</p>
+      <button type="button" class="btn btn-secondary btn-small" (click)="reloadLeaderMatches()">
+        {{ 'import.retry' | t }}
+      </button>
+    } @else if (!leaderMatches().length) {
+      <p class="hint-text">
+        {{ 'import.errNoLeaderToday' | t: { name: leader.name, date: dayText() } }}
+      </p>
+    } @else {
+      <ul class="leader-matches">
+        @for (row of leaderMatchRows(); track row.match.id) {
+          <li>
+            <label class="leader-match" [class.selected]="row.match.id === selectedMatch()?.id">
+              <input
+                type="radio"
+                name="leaderMatch"
+                [checked]="row.match.id === selectedMatch()?.id"
+                (change)="selectMatch(row.match.id)"
+              />
+              <span class="leader-match-text">
+                <span class="leader-match-teams">
+                  <app-gender-icon [kind]="typeIcon[row.match.type]" />
+                  {{ row.match.home }} – {{ row.match.away }}
+                </span>
+                <span class="leader-match-meta">{{ row.match.date }} · {{ row.status | t }}</span>
+              </span>
+            </label>
+          </li>
+        }
+      </ul>
+    }
+  }
   <div class="import-buttons">
-    <button
-      type="button"
-      class="btn btn-secondary"
-      [disabled]="!canImportBadman()"
-      (click)="openImport('badman')"
-    >
-      {{ 's1.importBadman' | t }}
-    </button>
+    @if (gameLeader()) {
+      <button
+        type="button"
+        class="btn btn-primary"
+        [disabled]="!selectedMatch() || opening()"
+        (click)="openSelectedMatch()"
+      >
+        {{ (opening() ? 'switch.loading' : 's1.openMatch') | t }}
+      </button>
+    } @else {
+      <button
+        type="button"
+        class="btn btn-secondary"
+        [disabled]="!canImportBadman()"
+        (click)="openImport('badman')"
+      >
+        {{ 's1.importBadman' | t }}
+      </button>
+    }
     <button type="button" class="btn btn-secondary" (click)="openImport('json')">
       {{ 's1.import' | t }}
     </button>
   </div>
   @if (gameLeader()) {
-    <p class="hint-text">{{ 's1.gameLeaderHint' | t: { name: gameLeader()!.name } }}</p>
+    @if (openReplacesCurrent()) {
+      <p class="warning-text">{{ 'switch.manualWarning' | t }}</p>
+    }
+    @if (openError(); as error) {
+      <p class="error-text">{{ error | t }}</p>
+    }
+    <p class="hint-text">{{ 's1.gameLeaderHint' | t }}</p>
   } @else if (!competitionType()) {
     <p class="hint-text">{{ 's1.badmanNeedsType' | t }}</p>
   }

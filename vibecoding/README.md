@@ -48,7 +48,7 @@ S1.1 import a competition match from JSON
 - When only one team submitted its line-up, that team's roster and match setup are filled in; the other team is set up as for a match without line-ups.
 - With known line-ups (games with players), the rosters are the players who played, and both match setups are filled in (games in order: HD1..HD4, HE1..HE4, etc.). Games already played are marked as played in S8, and the app opens S8; with line-ups but nothing played, it opens S6.
 - Without line-ups (not played yet), a roster holds the team's base players plus everybody who played for that team in another encounter of the JSON; the app opens S2. Players without a known name or ranking are left out.
-- Imported players are saved to the player library under their player id.
+- Imported players are saved to the player library under their player id, overwriting what was stored, so a reimport updates a stored player (name and rankings as in the imported encounter).
 - Team matches of youth or other competitions the app cannot set up (team type other than M / F / MX, e.g. NATIONAL, or more than 8 games) are not listed; the list says how many were left out.
 - Some mixed team matches label all 8 games as mixed: the game kinds are then taken from the standard mixed order (a game with one player per team is a single).
 - Team players listed with a name, gender and ranking (badman.app) are used as they are: their ranking is the current one.
@@ -56,7 +56,7 @@ S1.1 import a competition match from JSON
 S1.2 import today's match from badman.app
 
 - S1 shows an 'import from badman' button next to 'import from JSON'. It can only be clicked once a competition type (or a game leader, see S1.5) is chosen (a hint says so), which keeps the download small. Its popup loads right away all team matches of today (local calendar day) of that type, over all competitions, from the public GraphQL API of https://badman.app (POST to https://api.badman.app/graphql, no login). The type cannot be filtered on the matches themselves, so the query goes through the competitions of the current season (a season starts in July and is named after that year), their sub-events of the event type (M / F / MX) and their draws, down to the matches of today. This is the only network use of the app, and only on the user's request.
-- The matches found are listed as in S1.1, with competition and division. From 8 matches on, a search box filters the list on team, club, division or competition (every word must match; case and accents ignored). The last search text is remembered (local storage 'badmin-import-filter').
+- The matches found are listed as in S1.1, with competition and division. Each match also shows its game leader when badman.app has one. From 8 matches on, a search box filters the list on team, club, division, competition or game leader (every word must match; case and accents ignored). The last search text is remembered (local storage 'badmin-import-filter').
 - When a match is selected, all matches of both teams in their season are loaded too, so the rosters also hold the players who played for the teams before (reserves). Importing waits for this; if it fails, only today's data is used.
 - When badman.app cannot be reached, an error asks to check the internet connection, with a 'try again' button.
 
@@ -79,7 +79,23 @@ S1.5 game leader (wedstrijdleider)
 - badman.app knows the game leader of most team matches ('gameLeader' / 'gameLeaderId' of an encounter); a leader usually leads a few home matches of the club on a day, of any competition type.
 - S1 shows 'Game leader: <name>' with a 'choose' / 'change' button, and 'clear' when one is chosen. 'Choose' opens a popup that loads the game leaders of today's matches from badman.app (a light query with only team names, about 10 KB), each with the matches he/she leads today, sorted by name, with a search box (name, team or club). Clicking a leader chooses him/her.
 - The chosen leader is remembered apart from the match state (local storage 'badmin-game-leader'), so it stays for the next match day; 'reset all' keeps it.
-- With a game leader chosen, 'import from badman' can be used without a competition type: badman.app is asked only for today's matches of that leader (filter 'gameLeaderId', a few KB). When a type is chosen too, only the matches of that type are listed. Without a leader, the type is needed as in S1.2.
+- With a game leader chosen, S1 loads all of today's matches of that leader right away (filter 'gameLeaderId', about 1 KB), whatever competition type is chosen (the type is not used then), and lists them with radio buttons; the first match is selected. 'Open selected match' (instead of 'import from badman') opens it: the active match is refreshed from badman.app, a match opened before comes back as it was (S1.7) and a new one is imported. A match left on S1 continues at its live play (S8), else its overview (S6), else its rosters (S2). Each match shows whether it is the current one, opened before or not opened yet; when the current match was not imported from badman.app, a warning says that opening another one replaces it.
+- Without a leader, 'import from badman' needs the type as in S1.2.
+
+S1.7 switch between the matches of a game leader
+
+- A game leader often follows 2 or 3 matches at a time. When a game leader is chosen (S1.5), the app loads his/her matches of today from badman.app when it starts (only ids, dates and teams, about 1 KB). With 2 or more, the black header shows a 'switch game' button.
+- The button opens a popup with those matches: the current one is marked, the others say 'opened before' or 'not opened yet'. Choosing one switches to it.
+- Every match imported from badman.app is kept by its encounter id: the active match in the normal match state, the others parked in local storage ('badmin-match-state:<encounter id>'), with everything recorded (step, setups, injuries, replacements, played matches, scores).
+- Switching parks the active match and brings the chosen one back as it was, then refreshes it from badman.app (S1.4: new scores and played matches; injuries and other actions stay). A match not opened before is imported (as in S1.2, with the season of both teams). When badman.app cannot be reached, the active match stays.
+- Importing another badman match from the S1 popup also parks the active badman match instead of erasing it. A match not imported from badman.app cannot be parked: the popup warns that switching replaces it.
+- Parked matches of other days are dropped once today's matches of the leader are known.
+
+S1.8 match day
+
+- S1 shows a date picker 'match day'. It is not stored: it is set to today whenever the app is loaded, and goes back to today when the app is shown again on a later day (a phone often keeps the app running in the background).
+- Everything loaded per day from badman.app uses that day: 'import from badman' (S1.2), the game leaders to choose from (S1.5), the matches of the chosen game leader on S1 and behind 'switch game' (S1.5 / S1.7). The texts name the day (e.g. 'Matches of 28/11/2026 on badman.app').
+- Parked matches of other days are only dropped when the match day is today.
 
 S2 create home team
 

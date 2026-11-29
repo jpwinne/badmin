@@ -1,4 +1,13 @@
-import { Component, computed, effect, input, output, signal, untracked } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
 import { Message, msg } from '../../../i18n/message';
 import { TranslatePipe } from '../../../i18n/translate.pipe';
 import { CompetitionType } from '../../../models/player.model';
@@ -23,6 +32,7 @@ import {
   ImportPlan,
 } from '../../../services/import-plan';
 import { GameLeader } from '../../../services/game-leaders';
+import { MatchDayService } from '../../../services/match-day.service';
 import { GenderIcon } from '../../../shared/gender-icon/gender-icon';
 
 /** One selectable encounter in the list. */
@@ -32,6 +42,8 @@ interface EncounterRow {
   home: string;
   away: string;
   division: string | null;
+  /** S1.5: the game leader's name, when the data has one. */
+  gameLeader: string | null;
   type: CompetitionType;
   status: Message;
 }
@@ -60,6 +72,9 @@ const FILTER_FROM = 8;
   templateUrl: './import-dialog.html',
 })
 export class ImportDialog {
+  private readonly matchDay = inject(MatchDayService);
+  /** S1.8: the matches of this day are loaded from badman.app. */
+  readonly dayText = this.matchDay.dayText;
   readonly open = input(false);
   /** S1.1 pasted JSON (or a file), or S1.2 today's matches from badman.app. */
   readonly source = input<'json' | 'badman'>('json');
@@ -96,6 +111,7 @@ export class ImportDialog {
       home: e.home.name,
       away: e.away.name,
       division: [e.eventName, e.drawName].filter(Boolean).join(' · ') || null,
+      gameLeader: e.gameLeader?.name ?? null,
       type: competitionTypeOf(e),
       status: this.statusMessage(e),
     })),
@@ -179,8 +195,8 @@ export class ImportDialog {
 
   /**
    * S1.2: loads today's encounters of the chosen competition type from
-   * badman.app; S1.5: with a game leader, only that leader's encounters (and of
-   * the chosen type, when one is chosen).
+   * badman.app; S1.5: with a game leader, all of that leader's encounters (the
+   * chosen type is then not used).
    */
   async findToday(): Promise<void> {
     const type = this.competitionType();
@@ -191,17 +207,20 @@ export class ImportDialog {
     this.loadingDay.set(true);
     try {
       const request = leader
-        ? leaderDayEncountersRequest(new Date(), leader.id)
-        : dayEncountersRequest(new Date(), type!);
+        ? leaderDayEncountersRequest(this.matchDay.day(), leader.id)
+        : dayEncountersRequest(this.matchDay.day(), type!);
       const answer = await fetchBadman(request);
       if (generation !== this.generation) return;
       const parsed = parseCompetitionData(answer);
-      const encounters = parsed.encounters.filter((e) => !type || competitionTypeOf(e) === type);
+      // S1.5: with a game leader, all his/her matches are listed, whatever the chosen type.
+      const encounters = leader
+        ? parsed.encounters
+        : parsed.encounters.filter((e) => competitionTypeOf(e) === type);
       const data = { ...parsed, encounters };
       this.data.set(data);
       const none = leader
-        ? msg('import.errNoLeaderToday', { name: leader.name })
-        : msg('import.errNoToday');
+        ? msg('import.errNoLeaderToday', { name: leader.name, date: this.dayText() })
+        : msg('import.errNoToday', { date: this.dayText() });
       this.errorMessage.set(data.encounters.length ? null : none);
     } catch {
       if (generation === this.generation) this.errorMessage.set(msg('import.errNetwork'));

@@ -1,0 +1,61 @@
+.switch-dialog {
+  max-width: 520px;
+}
+
+.switch-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0;
+}
+
+.switch-option {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  width: 100%;
+  text-align: left;
+  padding: 0.55rem 0.6rem;
+  margin-bottom: 0.4rem;
+  border: 1px solid #e0e3e7;
+  border-radius: 0.4rem;
+  background: #fff;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+
+.switch-option:hover:not(:disabled),
+.switch-option:focus-visible {
+  border-color: #1565c0;
+  background: #e8f0fe;
+}
+
+.switch-option.current {
+  border-color: #1565c0;
+  background: #e8f0fe;
+  cursor: default;
+}
+
+.switch-option:disabled:not(.current) {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.switch-teams {
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.switch-meta {
+  color: #5f6368;
+  font-size: 0.8rem;
+}
+
+.warning-text {
+  color: #e65100;
+  font-size: 0.85rem;
+  margin: 0.4rem 0;
+}

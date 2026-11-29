@@ -1,0 +1,51 @@
+@if (open()) {
+  <div class="dialog-backdrop" (click)="cancel()">
+    <div
+      class="dialog switch-dialog"
+      (click)="$event.stopPropagation()"
+      role="dialog"
+      aria-modal="true"
+    >
+      <h3>{{ 'switch.title' | t }}</h3>
+      <p class="hint-text">
+        {{ 'switch.hint' | t: { name: leader()?.name ?? '', date: dayText() } }}
+      </p>
+
+      <ul class="switch-list">
+        @for (option of options(); track option.match.id) {
+          <li>
+            <button
+              type="button"
+              class="switch-option"
+              [class.current]="option.status === 'switch.current'"
+              [disabled]="option.status === 'switch.current' || switching()"
+              (click)="choose(option.match)"
+            >
+              <span class="switch-teams">
+                <app-gender-icon [kind]="typeIcon[option.match.type]" />
+                {{ option.match.home }} – {{ option.match.away }}
+              </span>
+              <span class="switch-meta">{{ option.match.date }} · {{ option.status | t }}</span>
+            </button>
+          </li>
+        }
+      </ul>
+
+      @if (wouldLoseCurrent()) {
+        <p class="warning-text">{{ 'switch.manualWarning' | t }}</p>
+      }
+      @if (switching()) {
+        <p class="hint-text">{{ 'switch.loading' | t }}</p>
+      }
+      @if (error()) {
+        <p class="error-text">{{ error()! | t }}</p>
+      }
+
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-secondary" [disabled]="switching()" (click)="cancel()">
+          {{ 'common.cancel' | t }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

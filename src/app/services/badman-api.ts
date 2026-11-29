@@ -31,7 +31,8 @@ const ENCOUNTER_FIELDS = `id date homeScore awayScore
     set1Team1 set1Team2 set2Team1 set2Team2 set3Team1 set3Team2
     players { id fullName team player single double mix }
   }
-  drawCompetition { id name subEventCompetition { id eventType eventCompetition { id name } } }`;
+  drawCompetition { id name subEventCompetition { id eventType eventCompetition { id name } } }
+  gameLeader { id fullName }`;
 
 function encountersQuery(operationName: string): string {
   return `query ${operationName}($where: JSONObject, $take: Int, $order: [SortOrderType!]) {
@@ -141,6 +142,27 @@ export function dayGameLeadersRequest(day: Date): GraphQlRequest {
     variables: {
       where: { date: { $and: [{ $gte: from }, { $lte: to }] }, gameLeaderId: { $ne: null } },
       take: MAX_ROWS,
+    },
+  };
+}
+
+/**
+ * S1.7: which matches one game leader leads on the (local) day of `day`: only
+ * ids, dates and teams (about 1 KB), for the "switch game" button.
+ */
+export function leaderDayMatchesRequest(day: Date, leaderId: string): GraphQlRequest {
+  const { from, to } = localDayRange(day);
+  return {
+    operationName: 'LeaderDayMatches',
+    query: `query LeaderDayMatches($where: JSONObject, $take: Int, $order: [SortOrderType!]) {
+  encounterCompetitions(where: $where, take: $take, order: $order) {
+    rows { id date home { id name type } away { id name type } }
+  }
+}`,
+    variables: {
+      where: { date: { $and: [{ $gte: from }, { $lte: to }] }, gameLeaderId: leaderId },
+      take: MAX_ROWS,
+      order: [{ direction: 'asc', field: 'date' }],
     },
   };
 }

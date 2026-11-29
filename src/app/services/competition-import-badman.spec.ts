@@ -48,6 +48,7 @@ const today = {
   away: deinze,
   games: [],
   drawCompetition: draw('MX'),
+  gameLeader: { id: 'leader', fullName: 'Denis Ryheul' },
 };
 
 /** A youth encounter: team type NATIONAL, 6 games. The app cannot set it up. */
@@ -154,6 +155,15 @@ describe('S1.2 encounterMatchesFilter', () => {
     expect(encounterMatchesFilter(encounter, 'SENTSE  3e prov')).toBe(true);
     expect(encounterMatchesFilter(encounter, 'pbo sentsé')).toBe(true);
     expect(encounterMatchesFilter(encounter, 'sentse lede')).toBe(false);
+  });
+
+  it('also finds the encounter by its game leader (S1.5)', () => {
+    expect(encounter.gameLeader?.name).toBe('Denis Ryheul');
+    expect(encounterMatchesFilter(encounter, 'ryheul')).toBe(true);
+    expect(encounterMatchesFilter(encounter, 'denis sentse')).toBe(true);
+    expect(encounterMatchesFilter(parseCompetitionData(answer).encounters[0], 'ryheul')).toBe(
+      false,
+    );
   });
 });
 

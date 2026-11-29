@@ -7,19 +7,27 @@
         <p class="hint-text">
           {{ (gender() === 'male' ? 'load.noneMale' : 'load.noneFemale') | t }}
         </p>
+      } @else {
+        <input
+          type="search"
+          class="filter-input"
+          [placeholder]="'load.filter' | t"
+          [value]="filter()"
+          (input)="filter.set($any($event.target).value)"
+        />
       }
 
       <ul class="player-rows">
-        @for (row of rows(); track row.player.id; let i = $index) {
+        @for (row of visibleRows(); track row.player.id) {
           <li class="player-row">
             <label class="row-checkbox">
-              <input type="checkbox" [checked]="row.selected" (change)="toggle(i)" />
+              <input type="checkbox" [checked]="row.selected" (change)="toggle(row.player.id)" />
               <span>{{ label(row) }}</span>
             </label>
 
             @if (row.selected && row.needsInput) {
               <div class="row-rankings">
-                <select (change)="setField(i, 'single', +$any($event.target).value)">
+                <select (change)="setField(row.player.id, 'single', +$any($event.target).value)">
                   <option value="" disabled [selected]="row.single == null">
                     {{ 'load.single' | t }}
                   </option>
@@ -27,7 +35,7 @@
                     <option [value]="r" [selected]="r === row.single">{{ r }}</option>
                   }
                 </select>
-                <select (change)="setField(i, 'double', +$any($event.target).value)">
+                <select (change)="setField(row.player.id, 'double', +$any($event.target).value)">
                   <option value="" disabled [selected]="row.double == null">
                     {{ 'load.double' | t }}
                   </option>
@@ -36,7 +44,7 @@
                   }
                 </select>
                 @if (isMixed) {
-                  <select (change)="setField(i, 'mixed', +$any($event.target).value)">
+                  <select (change)="setField(row.player.id, 'mixed', +$any($event.target).value)">
                     <option value="" disabled [selected]="row.mixed == null">
                       {{ 'load.mixed' | t }}
                     </option>
@@ -48,6 +56,10 @@
               </div>
             }
           </li>
+        } @empty {
+          @if (rows().length > 0) {
+            <li class="hint-text">{{ 'load.noFilterMatch' | t }}</li>
+          }
         }
       </ul>
 

@@ -78,10 +78,12 @@ export function formatEncounterDate(iso: string | null): string {
 
 /**
  * S1.2: does the encounter match a search text? Every word must occur in a
- * team, division or competition name (case and accents ignored).
+ * team, division or competition name or (S1.5) the game leader's name (case
+ * and accents ignored).
  */
 export function encounterMatchesFilter(e: ImportedEncounter, filter: string): boolean {
-  return matchesAllWords([e.home.name, e.away.name, e.drawName, e.eventName], filter);
+  const texts = [e.home.name, e.away.name, e.drawName, e.eventName, e.gameLeader?.name ?? null];
+  return matchesAllWords(texts, filter);
 }
 
 /**

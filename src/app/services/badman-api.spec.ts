@@ -31,6 +31,7 @@ describe('S1.2 badman.app requests', () => {
     expect(request.query).toContain('subEventCompetitions(where: $subEvents)');
     expect(request.query).toContain('encounterCompetitions(where: $encounters)');
     expect(request.query).toContain('rankingLastPlaces { single double mix }');
+    expect(request.query).toContain('gameLeader { id fullName }');
     expect(dayEncountersRequest(new Date(), 'men').variables['subEvents']).toEqual({
       eventType: 'M',
     });

@@ -6,12 +6,12 @@
       role="dialog"
       aria-modal="true"
     >
-      <h3>{{ (online() ? 'import.titleBadman' : 'import.title') | t }}</h3>
+      <h3>{{ (online() ? 'import.titleBadman' : 'import.title') | t: { date: dayText() } }}</h3>
 
       @if (online() && !data()?.encounters?.length) {
         <!-- S1.2: today's matches from badman.app -->
         @if (loadingDay()) {
-          <p class="hint-text">{{ 'import.loadingDay' | t }}</p>
+          <p class="hint-text">{{ 'import.loadingDay' | t: { date: dayText() } }}</p>
         }
       } @else if (!data()?.encounters?.length) {
         <!-- S1.1: pasted JSON or a file -->
@@ -77,6 +77,9 @@
                       · {{ row.division }}
                     }
                     · {{ row.status | t }}
+                    @if (row.gameLeader) {
+                      · {{ 'import.gameLeader' | t: { name: row.gameLeader } }}
+                    }
                   </span>
                 </span>
               </label>

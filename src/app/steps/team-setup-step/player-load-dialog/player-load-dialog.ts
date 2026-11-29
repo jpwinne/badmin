@@ -1,8 +1,9 @@
-import { Component, effect, inject, input, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { Message, msg } from '../../../i18n/message';
 import { TranslatePipe } from '../../../i18n/translate.pipe';
 import { CompetitionType, Gender, StoredPlayer, TeamPlayer } from '../../../models/player.model';
 import { PlayerStorageService } from '../../../services/player-storage.service';
+import { matchesAllWords } from '../../../services/text-search';
 
 interface LoadRow {
   player: StoredPlayer;
@@ -19,6 +20,8 @@ const RANKING_OPTIONS = Array.from({ length: 12 }, (_, i) => i + 1);
  * Popup listing all stored players of a gender as a multiselect checkbox list
  * (S2.3.1 / S2.5.1). Players already on the team are hidden. Players missing
  * a ranking needed for the current competition type get inline dropdowns.
+ * A search box filters the list by name (case and accents ignored); selected
+ * players stay visible so a selection is never hidden.
  */
 @Component({
   imports: [TranslatePipe],
@@ -39,6 +42,10 @@ export class PlayerLoadDialog {
   readonly rankingOptions = RANKING_OPTIONS;
   readonly rows = signal<LoadRow[]>([]);
   readonly errorMessage = signal<Message | null>(null);
+  readonly filter = signal('');
+  readonly visibleRows = computed(() =>
+    this.rows().filter((r) => r.selected || matchesAllWords([r.player.name], this.filter())),
+  );
 
   constructor() {
     effect(() => {
@@ -60,14 +67,16 @@ export class PlayerLoadDialog {
     return `${row.player.name} ${parts.map((p) => p ?? '?').join('/')}`;
   }
 
-  toggle(index: number): void {
+  toggle(id: string): void {
     this.rows.update((rows) =>
-      rows.map((r, i) => (i === index ? { ...r, selected: !r.selected } : r)),
+      rows.map((r) => (r.player.id === id ? { ...r, selected: !r.selected } : r)),
     );
   }
 
-  setField(index: number, field: 'single' | 'double' | 'mixed', value: number): void {
-    this.rows.update((rows) => rows.map((r, i) => (i === index ? { ...r, [field]: value } : r)));
+  setField(id: string, field: 'single' | 'double' | 'mixed', value: number): void {
+    this.rows.update((rows) =>
+      rows.map((r) => (r.player.id === id ? { ...r, [field]: value } : r)),
+    );
   }
 
   add(): void {
@@ -119,6 +128,7 @@ export class PlayerLoadDialog {
       })),
     );
     this.errorMessage.set(null);
+    this.filter.set('');
   }
 
   private isIncomplete(player: StoredPlayer): boolean {

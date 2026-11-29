@@ -257,6 +257,24 @@ export class MatchStateService {
     return added;
   }
 
+  /**
+   * S1.7: makes another (parked) match the active one, as it was saved. Only
+   * for switching matches: the active match must have been parked first.
+   */
+  replaceState(saved: MatchState): void {
+    this.pendingSetupChanges.set([]);
+    this.stateSignal.set(migrate({ ...defaultState(), ...saved }));
+  }
+
+  /**
+   * S1.7: imports a match without asking to erase the match play, because the
+   * active match was parked first (see MatchSwitchService).
+   */
+  replaceWithImport(plan: ImportPlan): void {
+    this.pendingSetupChanges.set([]);
+    this.stateSignal.set(importedState(plan));
+  }
+
   continueFromStep1(): void {
     this.stateSignal.update((s) => (s.competitionType ? { ...s, step: 2 } : s));
   }

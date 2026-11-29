@@ -7,7 +7,9 @@
       aria-modal="true"
     >
       <h3>{{ 'leader.title' | t }}</h3>
-      <p class="hint-text">{{ (loading() ? 'leader.loading' : 'leader.hint') | t }}</p>
+      <p class="hint-text">
+        {{ (loading() ? 'leader.loading' : 'leader.hint') | t: { date: dayText() } }}
+      </p>
 
       @if (options().length) {
         <input

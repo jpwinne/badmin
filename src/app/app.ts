@@ -5,6 +5,9 @@ import { previousStep } from './services/back-navigation';
 import { MatchStateService } from './services/match-state.service';
 import { ScoreDisplayService } from './services/score-display.service';
 import { BadmanRefreshService } from './services/badman-refresh.service';
+import { GameLeaderService } from './services/game-leader.service';
+import { LeaderMatchesService } from './services/leader-matches.service';
+import { SwitchGameDialog } from './switch-game-dialog/switch-game-dialog';
 import { I18nService, Language, LANGUAGES } from './i18n/i18n.service';
 import { TranslatePipe } from './i18n/translate.pipe';
 import { ConfirmDialog } from './shared/confirm-dialog/confirm-dialog';
@@ -30,6 +33,7 @@ import { TeamSetupStep } from './steps/team-setup-step/team-setup-step';
     PlayOrderStep,
     LiveMatchStep,
     ConfirmDialog,
+    SwitchGameDialog,
     TranslatePipe,
   ],
   selector: 'app-root',
@@ -59,6 +63,11 @@ export class App {
   readonly showRefresh = computed(() => this.scoreScreen() && this.badmanRefresh.available());
   readonly refreshing = this.badmanRefresh.refreshing;
   readonly refreshResult = this.badmanRefresh.result;
+  private readonly gameLeader = inject(GameLeaderService).leader;
+  private readonly leaderMatches = inject(LeaderMatchesService).matches;
+  /** S1.7: shown when the chosen game leader leads more than one match today. */
+  readonly canSwitchGame = computed(() => !!this.gameLeader() && this.leaderMatches().length > 1);
+  readonly switchOpen = signal(false);
   readonly matchInPlay = this.matchState.matchInPlay;
   readonly actionCount = computed(() => this.matchState.live().actions.length);
   readonly setupChangePending = this.matchState.setupChangePending;

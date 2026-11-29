@@ -1,8 +1,18 @@
-import { Component, computed, effect, input, output, signal, untracked } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
 import { Message, msg } from '../../../i18n/message';
 import { TranslatePipe } from '../../../i18n/translate.pipe';
 import { dayGameLeadersRequest, fetchBadman } from '../../../services/badman-api';
 import { parseCompetitionData } from '../../../services/competition-import';
+import { MatchDayService } from '../../../services/match-day.service';
 import {
   GameLeader,
   gameLeaderMatchesFilter,
@@ -21,6 +31,9 @@ import {
   templateUrl: './game-leader-dialog.html',
 })
 export class GameLeaderDialog {
+  private readonly matchDay = inject(MatchDayService);
+  /** S1.8: the leaders of the matches of this day. */
+  readonly dayText = this.matchDay.dayText;
   readonly open = input(false);
   readonly chosen = output<GameLeader>();
   readonly cancelled = output<void>();
@@ -48,11 +61,13 @@ export class GameLeaderDialog {
     this.errorMessage.set(null);
     this.loading.set(true);
     try {
-      const data = parseCompetitionData(await fetchBadman(dayGameLeadersRequest(new Date())));
+      const data = parseCompetitionData(
+        await fetchBadman(dayGameLeadersRequest(this.matchDay.day())),
+      );
       if (generation !== this.generation) return;
       const options = gameLeadersOf(data.encounters);
       this.options.set(options);
-      if (!options.length) this.errorMessage.set(msg('leader.none'));
+      if (!options.length) this.errorMessage.set(msg('leader.none', { date: this.dayText() }));
     } catch {
       if (generation === this.generation) this.errorMessage.set(msg('import.errNetwork'));
     } finally {
