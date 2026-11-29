@@ -4,7 +4,9 @@
     id="teamName"
     type="text"
     maxlength="64"
-    [value]="name() | teamName: side()"
+    [value]="draft() ?? (name() | teamName: side())"
+    (focus)="onFocus($any($event.target).value)"
     (input)="onInput($any($event.target).value)"
+    (blur)="onBlur()"
   />
 </div>

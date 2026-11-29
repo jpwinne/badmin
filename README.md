@@ -76,11 +76,13 @@ This builds the app, syncs it, and opens the `android/` project in Android Studi
 Without opening Android Studio (needs JDK 21 and the Android SDK command-line tools; see `scripts/android-apk.mjs` for how both are found, e.g. `npm run android:apk -- --sdk=C:\path\to\sdk`). The first run asks you to accept the SDK licences and downloads the missing SDK parts:
 
 ```bash
-npm run android:apk   # debug APK in dist/android/badmin-<version>-debug.apk
+npm run android:apk        # debug APK in dist/android/badmin-<version>-debug.apk
+npm run android:apk:next   # raise versionCode (+1) and versionName (1.0 -> 1.1), then build
+npm run android:apk:next -- --name=2.0   # same, with a chosen versionName
 npm run android:run   # build, install and start on a connected device or emulator
 ```
 
-The debug APK can be installed on a phone directly (sideloading). Publishing to the Play Store needs a signed release build, which is not set up yet.
+The debug APK can be installed on a phone directly (sideloading). Use `android:apk:next` for every APK you share: Android only installs an update over the existing app when its `versionCode` is higher and it is signed with the same key (the debug key in `~/.android/debug.keystore` of the PC that built it; back that file up). Publishing to the Play Store needs a signed release build, which is not set up yet.
 
 ### Android-specific behaviour
 
