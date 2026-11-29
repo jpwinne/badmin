@@ -18,16 +18,16 @@ export class AddInjuryDialog {
   readonly side = signal<TeamSide>('home');
   readonly selectedPlayerId = signal<string | null>(null);
 
-  private readonly injuries = computed(() => this.matchState.live().injuries);
+  private readonly injuries = computed(() => this.matchState.liveSnapshot().injuries);
 
   readonly availablePlayers = computed(() => {
-    const team = this.side() === 'home' ? this.matchState.homeTeam() : this.matchState.awayTeam();
+    const roster = this.matchState.live().rosters[this.side()];
     const injuredIds = new Set(
       this.injuries()
         .filter((i) => i.side === this.side())
         .map((i) => i.playerId),
     );
-    return team.players.filter((p) => !injuredIds.has(p.id));
+    return roster.filter((p) => !injuredIds.has(p.id));
   });
 
   constructor() {

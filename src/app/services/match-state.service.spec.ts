@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { effectiveDoublePair } from './live-match';
+import { findMatch } from './live-match';
 import { MatchStateService } from './match-state.service';
 
 /** Builds a small, fully assigned men's team on both sides for S8 testing. */
@@ -28,6 +28,7 @@ function setUpMenMatch(state: MatchStateService): {
   state.setDoublePair('home', 'menDoubles', 1, { player1Id: joost, player2Id: ed });
   state.setSingle('home', 'menSingles', 0, jan);
   state.setSingle('home', 'menSingles', 1, jurgen);
+  state.startMatch();
   return { jan, jurgen, joost, ed };
 }
 
@@ -40,89 +41,154 @@ describe('MatchStateService S8 (play the entire competition)', () => {
     service = TestBed.inject(MatchStateService);
   });
 
-  it('S8.1 / S8.2: playing a match bubbles it to the top; undo restores it', () => {
+  const played = () =>
+    service.liveSnapshot().playedOrder.map((r) => ({ category: r.category, index: r.index }));
+  const hd = (index: number) =>
+    findMatch(service.liveSnapshot().matches, { category: 'menDoubles', index })!;
+
+  it('S7 -> S8: start match freezes the setups into the live start', () => {
+    const { jan, jurgen } = setUpMenMatch(service);
+    expect(service.state().step).toBe(9);
+    expect(hd(0).home.map((p) => p.originalId)).toEqual([jan, jurgen]);
+    expect(hd(0).home.map((p) => p.playerId)).toEqual([jan, jurgen]);
+  });
+
+  it('S8.1 / S8.2: playing a match is logged in order; undo restores it', () => {
     setUpMenMatch(service);
     service.playMatch('menDoubles', 0);
     service.playMatch('menSingles', 0);
-    const refs = service.live().playedOrder.map((r) => ({ category: r.category, index: r.index }));
-    expect(refs).toEqual([
-      { category: 'menSingles', index: 0 },
+    expect(played()).toEqual([
       { category: 'menDoubles', index: 0 },
+      { category: 'menSingles', index: 0 },
     ]);
     service.undoLast();
-    const refsAfterUndo = service
-      .live()
-      .playedOrder.map((r) => ({ category: r.category, index: r.index }));
-    expect(refsAfterUndo).toEqual([{ category: 'menDoubles', index: 0 }]);
+    expect(played()).toEqual([{ category: 'menDoubles', index: 0 }]);
   });
 
-  it('S8.1: a played match is a frozen snapshot, unaffected by a later injury to a participant', () => {
+  it('S8.1: a played match is frozen, unaffected by a later injury to a participant', () => {
     const { jan } = setUpMenMatch(service);
     service.playMatch('menDoubles', 0);
-    // Jan played in HD1 already; injuring him afterwards must not retroactively empty that slot.
     service.addInjury('home', jan);
-    expect(service.live().playedOrder[0].homeIds).toContain(jan);
+    expect(hd(0).home[0].playerId).toBe(jan);
   });
 
-  it('S8.3 / S8.4: adding an injury is undoable only while it is the last action', () => {
+  it('S8.3 / S8.4: undo always reverses the last action', () => {
     const { jan } = setUpMenMatch(service);
     service.addInjury('home', jan);
-    expect(service.live().injuries).toHaveLength(1);
     service.playMatch('menDoubles', 1);
-    // The injury is no longer the last event, so undo now reverses the play instead.
     service.undoLast();
-    expect(service.live().injuries).toHaveLength(1);
-    expect(service.live().playedOrder).toEqual([]);
+    expect(service.liveSnapshot().injuries).toHaveLength(1);
+    expect(played()).toEqual([]);
     service.undoLast();
-    expect(service.live().injuries).toHaveLength(0);
+    expect(service.liveSnapshot().injuries).toHaveLength(0);
+    expect(hd(0).home[0].playerId).toBe(jan);
   });
 
-  it('S8.3.2: choosing a replacer resolves the double pair without touching the stored setup', () => {
+  it('S8.3.2: a replacer is an undoable action and never touches the S3 setup', () => {
     const { jan, jurgen } = setUpMenMatch(service);
     service.addPlayer('home', { name: 'Piet', gender: 'male', singleRanking: 8, doubleRanking: 8 });
-    const piet = service.homeTeam().players.find((p) => p.name === 'Piet')!.id;
+    service.addPlayer('home', { name: 'Kris', gender: 'male', singleRanking: 8, doubleRanking: 8 });
+    const idOf = (n: string) => service.homeTeam().players.find((p) => p.name === n)!.id;
     service.addInjury('home', jan);
-    service.setReplacement('home', 'menDoubles', 0, jan, piet);
-    // The raw stored setup is untouched...
+    service.setReplacement('home', 'menDoubles', 0, 0, idOf('Piet'));
+    // Changing the same dropdown right away overwrites instead of stacking.
+    service.setReplacement('home', 'menDoubles', 0, 0, idOf('Kris'));
+    expect(service.live().actions).toHaveLength(2);
+    expect(hd(0).home[0]).toEqual({ originalId: jan, playerId: idOf('Kris'), injuredId: jan });
     expect(service.homeTeam().setup.menDoubles[0]).toEqual({ player1Id: jan, player2Id: jurgen });
-    // ...but the effective (live) pair now shows the replacer in Jan's place.
-    const live = service.live();
-    const effective = effectiveDoublePair(
-      'home',
-      'menDoubles',
-      0,
-      service.homeTeam().setup.menDoubles[0],
-      live.injuries,
-      live.replacements,
-    );
-    expect(effective).toEqual({ player1Id: piet, player2Id: jurgen });
+    service.undoLast();
+    expect(hd(0).home[0].playerId).toBeNull();
   });
 
-  it('S8.3.2.2: rearranging doubles only re-sorts unplayed slots and is undoable', () => {
+  it('S8.3.2.2: rearranging doubles only re-sorts unplayed matches and is undoable', () => {
     const { joost, ed } = setUpMenMatch(service);
     service.playMatch('menDoubles', 0);
-    const before = service.homeTeam().setup.menDoubles[0];
-    service.rearrangeDoubles('home', 'menDoubles');
-    // The played slot (index 0) must stay untouched.
-    expect(service.homeTeam().setup.menDoubles[0]).toEqual(before);
+    const before = hd(0);
+    service.rearrange('home', 'menDoubles');
+    expect(hd(0)).toEqual(before);
     service.undoLast();
-    expect(service.homeTeam().setup.menDoubles[1]).toEqual({ player1Id: joost, player2Id: ed });
+    expect(hd(1).home.map((p) => p.playerId)).toEqual([joost, ed]);
   });
 
-  it('S8.3.2.2 "join couple": merges two incomplete pairs into the lower-indexed slot', () => {
-    const { jan, joost } = setUpMenMatch(service);
+  it('S8.3.2.2 "join couple": merges two incomplete pairs into the lower-indexed match', () => {
+    const { jan, jurgen, joost, ed } = setUpMenMatch(service);
+    service.addInjury('home', jurgen);
+    service.addInjury('home', ed);
+    service.joinCouple('home', 'menDoubles', 1, 0);
+    expect(hd(0).home.map((p) => p.playerId)).toEqual([jan, joost]);
+    expect(hd(1).home.map((p) => p.playerId)).toEqual([null, null]);
+    expect(hd(1).home.map((p) => p.originalId)).toEqual([joost, ed]);
+    service.undoLast();
+    expect(hd(0).home.map((p) => p.injuredId)).toEqual([null, jurgen]);
+    expect(hd(1).home[0].playerId).toBe(joost);
+  });
+
+  it('S7: going back and starting again keeps an ongoing live match', () => {
+    setUpMenMatch(service);
+    service.playMatch('menDoubles', 0);
+    service.goToStep(8);
+    service.startMatch();
+    expect(played()).toEqual([{ category: 'menDoubles', index: 0 }]);
+  });
+});
+
+describe('MatchStateService: setup changes during match play', () => {
+  let service: MatchStateService;
+
+  beforeEach(() => {
+    localStorage.clear();
+    TestBed.configureTestingModule({ providers: [MatchStateService] });
+    service = TestBed.inject(MatchStateService);
+  });
+
+  it('freezes the rosters into the live start', () => {
+    setUpMenMatch(service);
+    expect(service.live().rosters.home).toEqual(service.homeTeam().players);
+    expect(service.matchInPlay()).toBe(false);
+  });
+
+  it('without recorded actions, setup changes apply directly and a new start is frozen', () => {
+    const { jan } = setUpMenMatch(service);
+    service.updatePlayer('home', jan, { doubleRanking: 12 });
+    expect(service.setupChangePending()).toBe(false);
+    service.startMatch();
+    expect(service.live().rosters.home.find((p) => p.id === jan)!.doubleRanking).toBe(12);
+  });
+
+  it('holds a setup change back while a match is in play; cancel keeps everything', () => {
+    const { jan } = setUpMenMatch(service);
+    service.playMatch('menDoubles', 0);
+    const revision = service.setupRevision();
+    service.setSingle('home', 'menSingles', 0, null);
+    expect(service.setupChangePending()).toBe(true);
+    expect(service.homeTeam().setup.menSingles[0]).toBe(jan);
+    service.cancelSetupChange();
+    expect(service.setupChangePending()).toBe(false);
+    expect(service.setupRevision()).toBe(revision + 1);
+    expect(service.homeTeam().setup.menSingles[0]).toBe(jan);
+    expect(service.live().actions).toHaveLength(1);
+  });
+
+  it('confirming erases the match play and applies all held-back changes', () => {
+    setUpMenMatch(service);
+    service.playMatch('menDoubles', 0);
     service.addPlayer('home', { name: 'Piet', gender: 'male', singleRanking: 8, doubleRanking: 8 });
     service.addPlayer('home', { name: 'Kris', gender: 'male', singleRanking: 8, doubleRanking: 8 });
-    const jurgenId = service.homeTeam().players.find((p) => p.name === 'Jurgen')!.id;
-    const edId = service.homeTeam().players.find((p) => p.name === 'Ed')!.id;
-    service.addInjury('home', jurgenId);
-    service.addInjury('home', edId);
-    // No replacers chosen -> both HD1 and HD2 become incomplete couples (Jan alone, Joost alone).
-    service.joinCouple('home', 'menDoubles', 0, 1);
-    expect(service.homeTeam().setup.menDoubles[0]).toEqual({ player1Id: jan, player2Id: joost });
-    expect(service.homeTeam().setup.menDoubles[1]).toEqual({ player1Id: null, player2Id: null });
-    service.undoLast();
-    expect(service.homeTeam().setup.menDoubles[0].player2Id).toBe(jurgenId);
-    expect(service.homeTeam().setup.menDoubles[1].player1Id).toBe(joost);
+    expect(service.homeTeam().players).toHaveLength(4);
+    service.confirmSetupChange();
+    expect(service.homeTeam().players.map((p) => p.name)).toContain('Kris');
+    expect(service.homeTeam().players).toHaveLength(6);
+    expect(service.live().actions).toEqual([]);
+    expect(service.live().start).toEqual([]);
+    expect(service.matchInPlay()).toBe(false);
+  });
+
+  it('renaming a team does not affect the match play', () => {
+    setUpMenMatch(service);
+    service.playMatch('menDoubles', 0);
+    service.setTeamName('home', 'Renamed');
+    expect(service.setupChangePending()).toBe(false);
+    expect(service.homeTeam().name).toBe('Renamed');
+    expect(service.live().actions).toHaveLength(1);
   });
 });

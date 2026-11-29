@@ -1,8 +1,9 @@
 import { Injectable, computed, effect, signal } from '@angular/core';
-import { CompetitionType, Gender, StoredPlayer, TeamPlayer } from '../models/player.model';
+import { CompetitionType, StoredPlayer, TeamPlayer } from '../models/player.model';
 import {
+  CoupleCategory,
   DoublePair,
-  GameEvent,
+  LiveAction,
   LiveMatchState,
   MatchCategory,
   MatchState,
@@ -12,8 +13,8 @@ import {
   TeamState,
   WizardStep,
 } from '../models/match-state.model';
-import { effectiveDoublePair, effectiveMixedPair, effectiveSingle } from './live-match';
-import { fixDoublesOrder, fixMixedDoublesOrder, fixSinglesOrder } from './ranking-rules';
+import { buildStartMatches, replayLive } from './live-replay';
+import { correctedAwaySetup } from './match-verification';
 
 const STORAGE_KEY = 'badmin-match-state';
 
@@ -38,7 +39,29 @@ function emptyTeam(defaultName: string): TeamState {
 }
 
 function emptyLive(): LiveMatchState {
-  return { playedOrder: [], injuries: [], replacements: [], history: [] };
+  return { start: [], rosters: { home: [], away: [] }, actions: [] };
+}
+
+/** S7 -> S8: the frozen starting point of the live match, incl. the S6.1 identical-match fix. */
+function startLive(s: MatchState): LiveMatchState {
+  const home = s.homeTeam.setup;
+  const away = correctedAwaySetup(home, s.awayTeam.setup, s.competitionType);
+  return {
+    start: buildStartMatches(s.competitionType, home, away),
+    rosters: { home: s.homeTeam.players, away: s.awayTeam.players },
+    actions: [],
+  };
+}
+
+/** Older persisted states used a snapshot/undo model that cannot be replayed: restart live play. */
+function migrate(s: MatchState): MatchState {
+  const live = s.live as Partial<LiveMatchState> | undefined;
+  if (Array.isArray(live?.start) && Array.isArray(live?.actions)) {
+    // States saved before the rosters were frozen: freeze the current ones.
+    const rosters = live.rosters ?? { home: s.homeTeam.players, away: s.awayTeam.players };
+    return { ...s, live: { ...(live as LiveMatchState), rosters } };
+  }
+  return { ...s, live: s.step === 9 ? startLive(s) : emptyLive() };
 }
 
 function defaultState(): MatchState {
@@ -49,28 +72,6 @@ function defaultState(): MatchState {
     awayTeam: emptyTeam('Away team'),
     live: emptyLive(),
   };
-}
-
-function teamKey(side: TeamSide): 'homeTeam' | 'awayTeam' {
-  return side === 'home' ? 'homeTeam' : 'awayTeam';
-}
-
-function playedIndicesFor(live: LiveMatchState, category: MatchCategory): Set<number> {
-  return new Set(live.playedOrder.filter((m) => m.category === category).map((m) => m.index));
-}
-
-/** Sorts only the unplayed slots (by original index) of a category, leaving played ones untouched. */
-function rearrangeUnplayed<T>(
-  raw: T[],
-  effective: T[],
-  playedIndices: Set<number>,
-  sort: (filtered: T[]) => T[],
-): T[] {
-  const unplayedIndices = raw.map((_, i) => i).filter((i) => !playedIndices.has(i));
-  const sorted = sort(unplayedIndices.map((i) => effective[i]));
-  const result = [...raw];
-  unplayedIndices.forEach((originalIdx, k) => (result[originalIdx] = sorted[k]));
-  return result;
 }
 
 /**
@@ -88,6 +89,26 @@ export class MatchStateService {
   readonly awayTeam = computed(() => this.stateSignal().awayTeam);
   readonly live = computed(() => this.stateSignal().live);
 
+  /** S8: the current live situation, always derived by replaying all actions on the start. */
+  readonly liveSnapshot = computed(() => {
+    const live = this.stateSignal().live;
+    return replayLive(live.start, live.actions, live.rosters);
+  });
+
+  /**
+   * True once anything happened in the match play (S8). From then on the
+   * setup (S1-S5) may still be looked at, but changing it erases the match
+   * play, since the recorded actions would no longer fit the setup.
+   */
+  readonly matchInPlay = computed(() => this.stateSignal().live.actions.length > 0);
+
+  /** Setup changes held back until the user confirms erasing the match play. */
+  private readonly pendingSetupChanges = signal<(() => void)[]>([]);
+  readonly setupChangePending = computed(() => this.pendingSetupChanges().length > 0);
+
+  /** Bumped when a held-back setup change is cancelled, so the setup views re-render unchanged. */
+  readonly setupRevision = signal(0);
+
   constructor() {
     effect(() => {
       let matchStateSignal = this.stateSignal();
@@ -102,7 +123,7 @@ export class MatchStateService {
       return defaultState();
     }
     try {
-      return { ...defaultState(), ...(JSON.parse(raw) as MatchState) };
+      return migrate({ ...defaultState(), ...(JSON.parse(raw) as MatchState) });
     } catch {
       return defaultState();
     }
@@ -112,17 +133,20 @@ export class MatchStateService {
 
   /** Selecting a different competition type clears both rosters/setups (S1). */
   setCompetitionType(type: CompetitionType): void {
-    this.stateSignal.update((s) => {
-      if (s.competitionType === type) {
-        return s;
-      }
-      return {
-        ...s,
-        competitionType: type,
-        homeTeam: emptyTeam(s.homeTeam.name),
-        awayTeam: emptyTeam(s.awayTeam.name),
-      };
-    });
+    this.guardSetupChange(() =>
+      this.stateSignal.update((s) => {
+        if (s.competitionType === type) {
+          return s;
+        }
+        return {
+          ...s,
+          competitionType: type,
+          homeTeam: emptyTeam(s.homeTeam.name),
+          awayTeam: emptyTeam(s.awayTeam.name),
+          live: emptyLive(),
+        };
+      }),
+    );
   }
 
   continueFromStep1(): void {
@@ -134,17 +158,35 @@ export class MatchStateService {
     this.stateSignal.update((s) => ({ ...s, step }));
   }
 
-  startMatch() {
+  /**
+   * S7 -> S8: freezes the setups into the live start. When live play already
+   * has actions (the user went back to S7 and returns), it simply continues.
+   */
+  startMatch(): void {
     this.stateSignal.update((s) => ({
       ...s,
       step: 9,
-      homeTeam: { ...s.homeTeam },
-      awayTeam: { ...s.awayTeam },
+      live: s.live.actions.length > 0 ? s.live : startLive(s),
     }));
   }
 
   resetAll(): void {
+    this.pendingSetupChanges.set([]);
     this.stateSignal.set(defaultState());
+  }
+
+  /** The user accepted erasing the match play: drop it and apply the held-back setup change(s). */
+  confirmSetupChange(): void {
+    const changes = this.pendingSetupChanges();
+    this.pendingSetupChanges.set([]);
+    this.stateSignal.update((s) => ({ ...s, live: emptyLive() }));
+    changes.forEach((apply) => apply());
+  }
+
+  /** The user kept the match play: forget the setup change(s) and restore the setup views. */
+  cancelSetupChange(): void {
+    this.pendingSetupChanges.set([]);
+    this.setupRevision.update((r) => r + 1);
   }
 
   // ----- S2 / S4: team name & roster ------------------------------------
@@ -155,18 +197,18 @@ export class MatchStateService {
 
   addPlayer(side: TeamSide, player: StoredPlayer): void {
     const teamPlayer: TeamPlayer = { ...player, id: crypto.randomUUID() };
-    this.updateTeam(side, (team) => ({ ...team, players: [...team.players, teamPlayer] }));
+    this.changeTeam(side, (team) => ({ ...team, players: [...team.players, teamPlayer] }));
   }
 
   removePlayer(side: TeamSide, id: string): void {
-    this.updateTeam(side, (team) => ({
+    this.changeTeam(side, (team) => ({
       ...team,
       players: team.players.filter((p) => p.id !== id),
     }));
   }
 
   updatePlayer(side: TeamSide, id: string, changes: Partial<TeamPlayer>): void {
-    this.updateTeam(side, (team) => ({
+    this.changeTeam(side, (team) => ({
       ...team,
       players: team.players.map((p) => (p.id === id ? { ...p, ...changes } : p)),
     }));
@@ -190,7 +232,7 @@ export class MatchStateService {
     index: number,
     pair: DoublePair,
   ): void {
-    this.updateSetup(side, (setup) => {
+    this.changeSetup(side, (setup) => {
       const list = [...setup[category]];
       list[index] = pair;
       return { ...setup, [category]: list };
@@ -203,7 +245,7 @@ export class MatchStateService {
     index: number,
     playerId: string | null,
   ): void {
-    this.updateSetup(side, (setup) => {
+    this.changeSetup(side, (setup) => {
       const list = [...setup[category]];
       list[index] = playerId;
       return { ...setup, [category]: list };
@@ -211,7 +253,7 @@ export class MatchStateService {
   }
 
   setMixedPair(side: TeamSide, index: number, pair: MixedPair): void {
-    this.updateSetup(side, (setup) => {
+    this.changeSetup(side, (setup) => {
       const list = [...setup.mixedDoubles];
       list[index] = pair;
       return { ...setup, mixedDoubles: list };
@@ -224,7 +266,7 @@ export class MatchStateService {
     category: 'menDoubles' | 'womenDoubles',
     newPairs: DoublePair[],
   ): void {
-    this.updateSetup(side, (setup) => {
+    this.changeSetup(side, (setup) => {
       const list = [...setup[category]];
       newPairs.forEach((pair, i) => (list[i] = pair));
       return { ...setup, [category]: list };
@@ -237,7 +279,7 @@ export class MatchStateService {
     category: 'menSingles' | 'womenSingles',
     newSlots: (string | null)[],
   ): void {
-    this.updateSetup(side, (setup) => {
+    this.changeSetup(side, (setup) => {
       const list = [...setup[category]];
       newSlots.forEach((id, i) => (list[i] = id));
       return { ...setup, [category]: list };
@@ -246,7 +288,7 @@ export class MatchStateService {
 
   /** S3.4 "Fix order": bulk-replaces the mixed doubles with a re-ordered array. */
   setMixedDoublesOrder(side: TeamSide, newPairs: MixedPair[]): void {
-    this.updateSetup(side, (setup) => {
+    this.changeSetup(side, (setup) => {
       const list = [...setup.mixedDoubles];
       newPairs.forEach((pair, i) => (list[i] = pair));
       return { ...setup, mixedDoubles: list };
@@ -264,225 +306,74 @@ export class MatchStateService {
   }
 
   // ----- S8: play the entire competition ---------------------------------
+  // The live state is event sourced: `live.start` (frozen at S7 -> S8) plus the
+  // chronological `live.actions`. The current situation is always derived by
+  // replaying all actions, and undo just drops the last action.
 
-  /**
-   * S8.1: plays a match, bubbling it to the top of the played list. The ids
-   * that actually played (after any live replacement) are snapshotted so
-   * later injuries never retroactively change this match's display.
-   */
+  /** S8.1: plays a match, it moves to the played list and is frozen from now on. */
   playMatch(category: MatchCategory, index: number): void {
-    this.stateSignal.update((s) => {
-      const record = {
-        category,
-        index,
-        homeIds: this.effectiveIdsFor('home', category, index, s),
-        awayIds: this.effectiveIdsFor('away', category, index, s),
-      };
-      return {
-        ...s,
-        live: {
-          ...s.live,
-          playedOrder: [record, ...s.live.playedOrder],
-          history: [...s.live.history, { type: 'play', category, index }],
-        },
-      };
-    });
+    this.pushAction({ type: 'play', category, index });
   }
 
   /** S8.3: records a new injury; the popup only offers non-injured roster players. */
   addInjury(side: TeamSide, playerId: string): void {
-    const injuryId = crypto.randomUUID();
-    this.updateLive((live) => ({
-      ...live,
-      injuries: [...live.injuries, { id: injuryId, side, playerId }],
-      history: [...live.history, { type: 'injury', injuryId }],
-    }));
+    this.pushAction({ type: 'injury', side, playerId });
   }
 
-  /** S8.3.2: sets (or clears, with `replacerId: null`) the chosen replacer for an injured player. */
+  /**
+   * S8.3.2: sets (or clears, with `replacerId: null`) the replacer of an open
+   * injured position. Changing the same dropdown again right away overwrites
+   * the previous choice instead of stacking a new undo step.
+   */
   setReplacement(
     side: TeamSide,
     category: MatchCategory,
     index: number,
-    injuredPlayerId: string,
+    position: number,
     replacerId: string | null,
   ): void {
+    const action: LiveAction = { type: 'replace', side, category, index, position, replacerId };
     this.updateLive((live) => {
-      const replacements = [...live.replacements];
-      const i = replacements.findIndex(
-        (r) =>
-          r.side === side &&
-          r.category === category &&
-          r.index === index &&
-          r.injuredPlayerId === injuredPlayerId,
-      );
-      const record = { side, category, index, injuredPlayerId, replacerId };
-      if (i >= 0) {
-        replacements[i] = record;
-      } else {
-        replacements.push(record);
-      }
-      return { ...live, replacements };
+      const last = live.actions.at(-1);
+      const sameTarget =
+        last?.type === 'replace' &&
+        last.side === side &&
+        last.category === category &&
+        last.index === index &&
+        last.position === position;
+      const kept = sameTarget ? live.actions.slice(0, -1) : live.actions;
+      return { ...live, actions: [...kept, action] };
     });
   }
 
-  /** S8.3.2.2: re-sorts the still-unplayed slots of a doubles category by rank (undoable). */
-  rearrangeDoubles(side: TeamSide, category: 'menDoubles' | 'womenDoubles'): void {
-    this.stateSignal.update((s) => {
-      const team = s[teamKey(side)];
-      const rawPairs = team.setup[category];
-      const playedIndices = playedIndicesFor(s.live, category);
-      const effective = rawPairs.map((pair, i) =>
-        effectiveDoublePair(side, category, i, pair, s.live.injuries, s.live.replacements),
-      );
-      const newPairs = rearrangeUnplayed(rawPairs, effective, playedIndices, (filtered) =>
-        fixDoublesOrder(team.players, filtered),
-      );
-      const event: GameEvent = { type: 'rearrangeDoubles', side, category, previous: rawPairs };
-      return this.withTeamAndHistory(s, side, { ...team.setup, [category]: newPairs }, event);
-    });
-  }
-
-  /** S8.3.2.2: re-sorts the still-unplayed mixed-double slots by rank (undoable). */
-  rearrangeMixedDoubles(side: TeamSide): void {
-    this.stateSignal.update((s) => {
-      const team = s[teamKey(side)];
-      const rawPairs = team.setup.mixedDoubles;
-      const playedIndices = playedIndicesFor(s.live, 'mixedDoubles');
-      const allPlayers = [...team.players];
-      const effective = rawPairs.map((pair, i) =>
-        effectiveMixedPair(side, 'mixedDoubles', i, pair, s.live.injuries, s.live.replacements),
-      );
-      const newPairs = rearrangeUnplayed(rawPairs, effective, playedIndices, (filtered) =>
-        fixMixedDoublesOrder(allPlayers, filtered),
-      );
-      const event: GameEvent = { type: 'rearrangeMixed', side, previous: rawPairs };
-      return this.withTeamAndHistory(s, side, { ...team.setup, mixedDoubles: newPairs }, event);
-    });
-  }
-
-  /** S8.3.2.3: re-sorts the still-unplayed slots of a singles category by rank (undoable). */
-  rearrangeSingles(side: TeamSide, category: 'menSingles' | 'womenSingles'): void {
-    this.stateSignal.update((s) => {
-      const team = s[teamKey(side)];
-      const rawSlots = team.setup[category];
-      const playedIndices = playedIndicesFor(s.live, category);
-      const effective = rawSlots.map((id, i) =>
-        effectiveSingle(side, category, i, id, s.live.injuries, s.live.replacements),
-      );
-      const newSlots = rearrangeUnplayed(rawSlots, effective, playedIndices, (filtered) =>
-        fixSinglesOrder(team.players, filtered),
-      );
-      const event: GameEvent = { type: 'rearrangeSingles', side, category, previous: rawSlots };
-      return this.withTeamAndHistory(s, side, { ...team.setup, [category]: newSlots }, event);
-    });
+  /** S8.3.2.2 / S8.3.2.3: re-sorts the still-unplayed matches of one category by rank (undoable). */
+  rearrange(side: TeamSide, category: MatchCategory): void {
+    this.pushAction({ type: 'rearrange', side, category });
   }
 
   /**
    * S8.3.2.2 "join couple": merges the two left-over players of two
-   * incomplete double/mixed slots into the better-ranked (lower index) one,
-   * fully emptying the other (it becomes a forfeit).
+   * incomplete couples into the better-ranked (lower index) match.
    */
-  joinCouple(
-    side: TeamSide,
-    category: 'menDoubles' | 'womenDoubles' | 'mixedDoubles',
-    indexA: number,
-    indexB: number,
-  ): void {
-    const keepIndex = Math.min(indexA, indexB);
-    const mergeIndex = Math.max(indexA, indexB);
-    this.stateSignal.update((s) => {
-      const team = s[teamKey(side)];
-      const list = [...team.setup[category]] as (DoublePair | MixedPair)[];
-      const previousKeep = list[keepIndex];
-      const previousMerge = list[mergeIndex];
-      list[keepIndex] = this.mergePairs(side, category, keepIndex, mergeIndex, team, s.live);
-      list[mergeIndex] =
-        category === 'mixedDoubles'
-          ? { maleId: null, femaleId: null }
-          : { player1Id: null, player2Id: null };
-      const event: GameEvent = {
-        type: 'joinCouple',
-        side,
-        category,
-        keepIndex,
-        mergeIndex,
-        previousKeep,
-        previousMerge,
-      };
-      return this.withTeamAndHistory(s, side, { ...team.setup, [category]: list }, event);
+  joinCouple(side: TeamSide, category: CoupleCategory, indexA: number, indexB: number): void {
+    this.pushAction({
+      type: 'joinCouple',
+      side,
+      category,
+      keepIndex: Math.min(indexA, indexB),
+      mergeIndex: Math.max(indexA, indexB),
     });
   }
 
   /** S8.2 / S8.4: reverses the single most recent action, whatever its type. */
   undoLast(): void {
-    this.stateSignal.update((s) => {
-      const last = s.live.history.at(-1);
-      if (!last) {
-        return s;
-      }
-      const history = s.live.history.slice(0, -1);
-      if (last.type === 'play') {
-        return { ...s, live: { ...s.live, playedOrder: s.live.playedOrder.slice(1), history } };
-      }
-      if (last.type === 'injury') {
-        return this.undoInjury(s, last.injuryId, history);
-      }
-      if (last.type === 'rearrangeDoubles' || last.type === 'rearrangeSingles') {
-        const team = s[teamKey(last.side)];
-        const setup = { ...team.setup, [last.category]: last.previous };
-        return { ...s, [teamKey(last.side)]: { ...team, setup }, live: { ...s.live, history } };
-      }
-      if (last.type === 'rearrangeMixed') {
-        const team = s[teamKey(last.side)];
-        const setup = { ...team.setup, mixedDoubles: last.previous };
-        return { ...s, [teamKey(last.side)]: { ...team, setup }, live: { ...s.live, history } };
-      }
-      const team = s[teamKey(last.side)];
-      const list = [...team.setup[last.category]] as (DoublePair | MixedPair)[];
-      list[last.keepIndex] = last.previousKeep;
-      list[last.mergeIndex] = last.previousMerge;
-      const setup = { ...team.setup, [last.category]: list };
-      return { ...s, [teamKey(last.side)]: { ...team, setup }, live: { ...s.live, history } };
-    });
+    this.updateLive((live) => ({ ...live, actions: live.actions.slice(0, -1) }));
   }
 
   // ----- private helpers --------------------------------------------------
 
-  /** S8.1: resolves the ids that actually play a slot right now (snapshotted when played). */
-  private effectiveIdsFor(
-    side: TeamSide,
-    category: MatchCategory,
-    index: number,
-    s: MatchState,
-  ): (string | null)[] {
-    const team = s[teamKey(side)];
-    const { injuries, replacements } = s.live;
-    if (category === 'mixedDoubles') {
-      const pair = effectiveMixedPair(
-        side,
-        category,
-        index,
-        team.setup.mixedDoubles[index],
-        injuries,
-        replacements,
-      );
-      return [pair.maleId, pair.femaleId];
-    }
-    if (category === 'menDoubles' || category === 'womenDoubles') {
-      const pair = effectiveDoublePair(
-        side,
-        category,
-        index,
-        team.setup[category][index],
-        injuries,
-        replacements,
-      );
-      return [pair.player1Id, pair.player2Id];
-    }
-    return [
-      effectiveSingle(side, category, index, team.setup[category][index], injuries, replacements),
-    ];
+  private pushAction(action: LiveAction): void {
+    this.updateLive((live) => ({ ...live, actions: [...live.actions, action] }));
   }
 
   private updateTeam(side: TeamSide, updater: (team: TeamState) => TeamState): void {
@@ -494,84 +385,29 @@ export class MatchStateService {
     this.updateTeam(side, (team) => ({ ...team, setup: updater(team.setup) }));
   }
 
+  /**
+   * Applies a change to the setup data (S1-S5) right away, unless match play
+   * exists: then it is held back until the user confirms erasing the match play.
+   */
+  private guardSetupChange(apply: () => void): void {
+    if (!this.matchInPlay()) {
+      apply();
+      return;
+    }
+    this.pendingSetupChanges.update((changes) => [...changes, apply]);
+  }
+
+  /** Guarded roster change (S2 / S4). */
+  private changeTeam(side: TeamSide, updater: (team: TeamState) => TeamState): void {
+    this.guardSetupChange(() => this.updateTeam(side, updater));
+  }
+
+  /** Guarded match setup change (S3 / S5). */
+  private changeSetup(side: TeamSide, updater: (setup: TeamMatchSetup) => TeamMatchSetup): void {
+    this.guardSetupChange(() => this.updateSetup(side, updater));
+  }
+
   private updateLive(updater: (live: LiveMatchState) => LiveMatchState): void {
     this.stateSignal.update((s) => ({ ...s, live: updater(s.live) }));
-  }
-
-  /** Writes a category's new setup for one side and appends a history entry, in one state update. */
-  private withTeamAndHistory(
-    s: MatchState,
-    side: TeamSide,
-    setup: TeamMatchSetup,
-    event: GameEvent,
-  ): MatchState {
-    const team = s[teamKey(side)];
-    return {
-      ...s,
-      [teamKey(side)]: { ...team, setup },
-      live: { ...s.live, history: [...s.live.history, event] },
-    };
-  }
-
-  /** S8.3.2.2 "join couple": combines the two incomplete slots' surviving players into one pair. */
-  private mergePairs(
-    side: TeamSide,
-    category: 'menDoubles' | 'womenDoubles' | 'mixedDoubles',
-    keepIndex: number,
-    mergeIndex: number,
-    team: TeamState,
-    live: LiveMatchState,
-  ): DoublePair | MixedPair {
-    if (category === 'mixedDoubles') {
-      const keep = effectiveMixedPair(
-        side,
-        category,
-        keepIndex,
-        team.setup.mixedDoubles[keepIndex],
-        live.injuries,
-        live.replacements,
-      );
-      const merge = effectiveMixedPair(
-        side,
-        category,
-        mergeIndex,
-        team.setup.mixedDoubles[mergeIndex],
-        live.injuries,
-        live.replacements,
-      );
-      return { maleId: keep.maleId ?? merge.maleId, femaleId: keep.femaleId ?? merge.femaleId };
-    }
-    const keep = effectiveDoublePair(
-      side,
-      category,
-      keepIndex,
-      team.setup[category][keepIndex],
-      live.injuries,
-      live.replacements,
-    );
-    const merge = effectiveDoublePair(
-      side,
-      category,
-      mergeIndex,
-      team.setup[category][mergeIndex],
-      live.injuries,
-      live.replacements,
-    );
-    return {
-      player1Id: keep.player1Id ?? keep.player2Id,
-      player2Id: merge.player1Id ?? merge.player2Id,
-    };
-  }
-
-  /** S8.4: undoes an injury, cascading to remove any replacement chosen under it. */
-  private undoInjury(s: MatchState, injuryId: string, history: GameEvent[]): MatchState {
-    const removed = s.live.injuries.find((i) => i.id === injuryId);
-    const injuries = s.live.injuries.filter((i) => i.id !== injuryId);
-    const replacements = removed
-      ? s.live.replacements.filter(
-          (r) => !(r.side === removed.side && r.injuredPlayerId === removed.playerId),
-        )
-      : s.live.replacements;
-    return { ...s, live: { ...s.live, injuries, replacements, history } };
   }
 }

@@ -4,36 +4,62 @@
 </header>
 
 <main class="main">
-  @switch (step()) {
-    @case (1) {
-      <app-competition-type-step />
-    }
-    @case (2) {
-      <app-team-setup-step side="home" />
-    }
-    @case (3) {
-      <app-match-setup-step side="home" />
-    }
-    @case (4) {
-      <app-team-setup-step side="away" />
-    }
-    @case (5) {
-      <app-match-setup-step side="away" />
-    }
-    @case (6) {
-      <app-matches-overview />
-    }
-    @case (7) {
-      <app-matches-corrected />
-    }
-    @case (8) {
-      <app-play-order-step />
-    }
-    @case (9) {
-      <app-live-match-step />
+  @if (matchInPlay() && step() < 9) {
+    <!-- Setup may be viewed during match play; changing it erases the match play. -->
+    <div class="match-in-play-banner">
+      <span>
+        A match is being played ({{ actionCount() }} action(s) recorded). You can look at the setup,
+        but changing anything will erase the whole match play.
+      </span>
+      <button type="button" class="btn btn-primary" (click)="backToMatch()">
+        Back to match
+      </button>
+    </div>
+  }
+
+  <!-- Re-created when a held-back setup change is cancelled, so the controls show the stored state again. -->
+  @for (revision of [setupRevision()]; track revision) {
+    @switch (step()) {
+      @case (1) {
+        <app-competition-type-step />
+      }
+      @case (2) {
+        <app-team-setup-step side="home" />
+      }
+      @case (3) {
+        <app-match-setup-step side="home" />
+      }
+      @case (4) {
+        <app-team-setup-step side="away" />
+      }
+      @case (5) {
+        <app-match-setup-step side="away" />
+      }
+      @case (6) {
+        <app-matches-overview />
+      }
+      @case (7) {
+        <app-matches-corrected />
+      }
+      @case (8) {
+        <app-play-order-step />
+      }
+      @case (9) {
+        <app-live-match-step />
+      }
     }
   }
 </main>
+
+<app-confirm-dialog
+  [open]="setupChangePending()"
+  title="Erase the match play?"
+  message="Changing the setup makes all recorded match play invalid: played matches, injuries, replacements and rearrangements will be erased. This cannot be undone."
+  confirmLabel="Change and erase"
+  cancelLabel="Keep match play"
+  (confirmed)="confirmSetupChange()"
+  (cancelled)="cancelSetupChange()"
+/>
 
 <app-confirm-dialog
   [open]="resetConfirmOpen()"

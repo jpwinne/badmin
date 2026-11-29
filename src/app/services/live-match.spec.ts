@@ -1,121 +1,209 @@
 import { describe, expect, it } from 'vitest';
-import { InjuryRecord, ReplacementRecord, TeamMatchSetup } from '../models/match-state.model';
+import { LiveAction, LiveMatch, LiveSnapshot, TeamMatchSetup } from '../models/match-state.model';
 import { TeamPlayer } from '../models/player.model';
 import {
   computeReplacerOptions,
-  countEffectiveAssignments,
-  doublesOrderCheckEntries,
-  effectiveDoublePair,
-  effectiveSingle,
-  isFullyReplaced,
+  findMatch,
   isIncompleteCouple,
-  isInjured,
-  isPartiallyReplaced,
   maxMatchesFor,
-  singlesOrderCheckEntries,
+  needsRearrange,
+  sidesBlockingPlay,
+  sortByRankThenName,
 } from './live-match';
+import { LiveRosters } from '../models/match-state.model';
+import { buildStartMatches, replayLive } from './live-replay';
 
-function player(id: string, gender: 'male' | 'female', single: number, double: number): TeamPlayer {
-  return { id, name: id, gender, singleRanking: single, doubleRanking: double };
+function player(id: string, single: number, double: number, gender: 'male' | 'female' = 'male') {
+  return { id, name: id, gender, singleRanking: single, doubleRanking: double } as TeamPlayer;
 }
 
-describe('isInjured / effective resolution (S8.3.2)', () => {
-  const injuries: InjuryRecord[] = [{ id: 'i1', side: 'home', playerId: 'Koen' }];
-  const replacements: ReplacementRecord[] = [
-    {
-      side: 'home',
-      category: 'menSingles',
-      index: 1,
-      injuredPlayerId: 'Koen',
-      replacerId: 'Didier',
-    },
-  ];
+const ROSTER: TeamPlayer[] = [
+  player('Sylvio', 9, 9),
+  player('Koen', 10, 10),
+  player('Joost', 10, 10),
+  player('Ivan', 12, 12),
+  player('Didier', 11, 11),
+  player('Piet', 11, 11),
+  player('Ivana', 11, 11, 'female'),
+];
+const ROSTERS: LiveRosters = { home: ROSTER, away: ROSTER };
 
-  it('reports an injured player as such only for the correct side', () => {
-    expect(isInjured('home', 'Koen', injuries)).toBe(true);
-    expect(isInjured('away', 'Koen', injuries)).toBe(false);
-  });
+function emptyMenSetup(): TeamMatchSetup {
+  const pair = () => ({ player1Id: null, player2Id: null });
+  return {
+    menDoubles: [pair(), pair(), pair(), pair()],
+    menSingles: [null, null, null, null],
+    womenDoubles: [pair(), pair(), pair(), pair()],
+    womenSingles: [null, null, null, null],
+    mixedDoubles: [
+      { maleId: null, femaleId: null },
+      { maleId: null, femaleId: null },
+    ],
+    completed: true,
+  };
+}
 
-  it('resolves an injured single slot to its chosen replacer', () => {
-    expect(effectiveSingle('home', 'menSingles', 1, 'Koen', injuries, replacements)).toBe('Didier');
-  });
+/** S8.3.2.3 example: HE1 Sylvio(9), HE2 Koen(10), HE3 Joost(10), HE4 Ivan(12). */
+function exampleStart(): LiveMatch[] {
+  const home = emptyMenSetup();
+  home.menSingles = ['Sylvio', 'Koen', 'Joost', 'Ivan'];
+  home.menDoubles[0] = { player1Id: 'Sylvio', player2Id: 'Koen' };
+  home.menDoubles[1] = { player1Id: 'Joost', player2Id: 'Ivan' };
+  return buildStartMatches('men', home, emptyMenSetup());
+}
 
-  it('resolves an injured slot with no replacer chosen yet to null (forfeit)', () => {
-    expect(effectiveSingle('home', 'menSingles', 2, 'Koen', injuries, [])).toBeNull();
-  });
+function singlesIds(s: LiveSnapshot, field: 'playerId' | 'originalId'): (string | null)[] {
+  return s.matches.filter((m) => m.category === 'menSingles').map((m) => m.home[0][field]);
+}
 
-  it('leaves a non-injured player untouched', () => {
-    expect(effectiveSingle('home', 'menSingles', 0, 'Sylvio', injuries, replacements)).toBe(
-      'Sylvio',
-    );
-  });
+const injureKoen: LiveAction = { type: 'injury', side: 'home', playerId: 'Koen' };
+const didierForKoen: LiveAction = {
+  type: 'replace',
+  side: 'home',
+  category: 'menSingles',
+  index: 1,
+  position: 0,
+  replacerId: 'Didier',
+};
+const rearrangeSingles: LiveAction = { type: 'rearrange', side: 'home', category: 'menSingles' };
 
-  it('only replaces the injured half of a double pair (S8.3.2.2)', () => {
-    const doubleInjuries: InjuryRecord[] = [{ id: 'i2', side: 'home', playerId: 'Jan' }];
-    const doubleReplacements: ReplacementRecord[] = [
-      {
-        side: 'home',
-        category: 'menDoubles',
-        index: 0,
-        injuredPlayerId: 'Jan',
-        replacerId: 'Piet',
-      },
-    ];
-    const pair = effectiveDoublePair(
-      'home',
-      'menDoubles',
-      0,
-      { player1Id: 'Jan', player2Id: 'Jurgen' },
-      doubleInjuries,
-      doubleReplacements,
-    );
-    expect(pair).toEqual({ player1Id: 'Piet', player2Id: 'Jurgen' });
+describe('buildStartMatches (S7 -> S8)', () => {
+  it('creates all 8 men matches with original and current player equal', () => {
+    const start = exampleStart();
+    expect(start).toHaveLength(8);
+    const he2 = findMatch(start, { category: 'menSingles', index: 1 })!;
+    expect(he2.home).toEqual([{ originalId: 'Koen', playerId: 'Koen', injuredId: null }]);
+    expect(he2.played).toBe(false);
   });
 });
 
-describe('isPartiallyReplaced / isFullyReplaced / isIncompleteCouple (S8.3.2.2)', () => {
-  const bothInjured: InjuryRecord[] = [
-    { id: 'i1', side: 'home', playerId: 'Jan' },
-    { id: 'i2', side: 'home', playerId: 'Jurgen' },
-  ];
-  const oneInjured: InjuryRecord[] = [{ id: 'i1', side: 'home', playerId: 'Jan' }];
-
-  it('flags a pair as partially replaced when only one original member is injured', () => {
-    expect(isPartiallyReplaced('home', ['Jan', 'Jurgen'], oneInjured)).toBe(true);
-    expect(isPartiallyReplaced('home', ['Jan', 'Jurgen'], bothInjured)).toBe(false);
-    expect(isPartiallyReplaced('home', ['Jan', 'Jurgen'], [])).toBe(false);
+describe('replayLive: injuries and replacements (S8.3)', () => {
+  it('an injury opens a gap in every unplayed position of that player, keeping the original', () => {
+    const s = replayLive(exampleStart(), [injureKoen], ROSTERS);
+    const he2 = findMatch(s.matches, { category: 'menSingles', index: 1 })!;
+    expect(he2.home[0]).toEqual({ originalId: 'Koen', playerId: null, injuredId: 'Koen' });
+    const hd1 = findMatch(s.matches, { category: 'menDoubles', index: 0 })!;
+    expect(hd1.home[1].injuredId).toBe('Koen');
+    expect(s.injuries).toEqual([{ side: 'home', playerId: 'Koen' }]);
   });
 
-  it('flags a pair as fully replaced only when both members are injured and both have a replacer', () => {
-    const full: ReplacementRecord[] = [
-      {
-        side: 'home',
-        category: 'menDoubles',
-        index: 0,
-        injuredPlayerId: 'Jan',
-        replacerId: 'Piet',
-      },
-      {
-        side: 'home',
-        category: 'menDoubles',
-        index: 0,
-        injuredPlayerId: 'Jurgen',
-        replacerId: 'Kris',
-      },
-    ];
-    const partial: ReplacementRecord[] = [full[0]];
-    expect(isFullyReplaced('home', 'menDoubles', 0, ['Jan', 'Jurgen'], bothInjured, full)).toBe(
-      true,
+  it('never changes a match that was already played (S8.1 frozen)', () => {
+    const play: LiveAction = { type: 'play', category: 'menDoubles', index: 0 };
+    const s = replayLive(exampleStart(), [play, injureKoen], ROSTERS);
+    const hd1 = findMatch(s.matches, { category: 'menDoubles', index: 0 })!;
+    expect(hd1.home[1]).toEqual({ originalId: 'Koen', playerId: 'Koen', injuredId: null });
+    expect(s.playedOrder).toEqual([{ category: 'menDoubles', index: 0 }]);
+  });
+
+  it('a replacer fills the open gap; replacing a non-injured position is ignored', () => {
+    const s = replayLive(exampleStart(), [injureKoen, didierForKoen], ROSTERS);
+    expect(singlesIds(s, 'playerId')).toEqual(['Sylvio', 'Didier', 'Joost', 'Ivan']);
+    const wrong: LiveAction = { ...didierForKoen, index: 0 };
+    expect(replayLive(exampleStart(), [wrong], ROSTERS).matches).toEqual(exampleStart());
+  });
+});
+
+describe('replayLive: rearrange singles (S8.3.2.3 example)', () => {
+  it('re-sorts the replaced singles and keeps the originals for display', () => {
+    const s = replayLive(exampleStart(), [injureKoen, didierForKoen, rearrangeSingles], ROSTERS);
+    expect(singlesIds(s, 'playerId')).toEqual(['Sylvio', 'Joost', 'Didier', 'Ivan']);
+    expect(singlesIds(s, 'originalId')).toEqual(['Sylvio', 'Koen', 'Joost', 'Ivan']);
+  });
+
+  it('without replacement, moves the gap to the end', () => {
+    const s = replayLive(exampleStart(), [injureKoen, rearrangeSingles], ROSTERS);
+    expect(singlesIds(s, 'playerId')).toEqual(['Sylvio', 'Joost', 'Ivan', null]);
+  });
+
+  it('flags the singles for rearranging until the rearrange is done', () => {
+    const before = replayLive(exampleStart(), [injureKoen], ROSTERS);
+    expect(needsRearrange(before, 'home', 'menSingles')).toBe(true);
+    expect(needsRearrange(before, 'away', 'menSingles')).toBe(false);
+    const after = replayLive(exampleStart(), [injureKoen, rearrangeSingles], ROSTERS);
+    expect(needsRearrange(after, 'home', 'menSingles')).toBe(false);
+  });
+});
+
+describe('sidesBlockingPlay (S8.3.2.2 / S8.3.2.3)', () => {
+  it('blocks playing singles until the open gap is rearranged', () => {
+    const before = replayLive(exampleStart(), [injureKoen], ROSTERS);
+    expect(sidesBlockingPlay(before, 'men', 'menSingles')).toEqual(['home']);
+    const after = replayLive(exampleStart(), [injureKoen, rearrangeSingles], ROSTERS);
+    expect(sidesBlockingPlay(after, 'men', 'menSingles')).toEqual([]);
+  });
+
+  it('does not block doubles when only one member of a couple is missing', () => {
+    const s = replayLive(exampleStart(), [injureKoen], ROSTERS);
+    expect(sidesBlockingPlay(s, 'men', 'menDoubles')).toEqual([]);
+  });
+
+  it('never blocks a category that cannot be rearranged (mixed HD / DD)', () => {
+    const s = replayLive(exampleStart(), [injureKoen], ROSTERS);
+    expect(sidesBlockingPlay(s, 'mixed', 'menDoubles')).toEqual([]);
+  });
+});
+
+describe('replayLive: doubles (S8.3.2.2)', () => {
+  const injureSylvio: LiveAction = { type: 'injury', side: 'home', playerId: 'Sylvio' };
+  const replaceHd1 = (position: number, replacerId: string): LiveAction => ({
+    type: 'replace',
+    side: 'home',
+    category: 'menDoubles',
+    index: 0,
+    position,
+    replacerId,
+  });
+
+  it('one replaced member does not require a rearrange, a fully replaced couple does', () => {
+    const partial = replayLive(exampleStart(), [injureKoen, replaceHd1(1, 'Didier')], ROSTERS);
+    expect(needsRearrange(partial, 'home', 'menDoubles')).toBe(false);
+    const full = replayLive(
+      exampleStart(),
+      [injureKoen, injureSylvio, replaceHd1(1, 'Didier'), replaceHd1(0, 'Piet')],
+      ROSTERS,
     );
-    expect(isFullyReplaced('home', 'menDoubles', 0, ['Jan', 'Jurgen'], bothInjured, partial)).toBe(
-      false,
-    );
+    expect(needsRearrange(full, 'home', 'menDoubles')).toBe(true);
+  });
+
+  it('join couple merges two incomplete couples into the better match', () => {
+    const injureIvan: LiveAction = { type: 'injury', side: 'home', playerId: 'Ivan' };
+    const join: LiveAction = {
+      type: 'joinCouple',
+      side: 'home',
+      category: 'menDoubles',
+      keepIndex: 0,
+      mergeIndex: 1,
+    };
+    const s = replayLive(exampleStart(), [injureKoen, injureIvan, join], ROSTERS);
+    const [hd1, hd2] = s.matches;
+    expect(hd1.home.map((p) => p.playerId)).toEqual(['Sylvio', 'Joost']);
+    expect(hd1.home.map((p) => p.originalId)).toEqual(['Sylvio', 'Koen']);
+    expect(hd2.home.map((p) => p.playerId)).toEqual([null, null]);
+    expect(needsRearrange(s, 'home', 'menDoubles')).toBe(true);
   });
 
   it('detects an incomplete couple (exactly one filled position)', () => {
-    expect(isIncompleteCouple(['Jan', null])).toBe(true);
-    expect(isIncompleteCouple(['Jan', 'Jurgen'])).toBe(false);
-    expect(isIncompleteCouple([null, null])).toBe(false);
+    const pos = (playerId: string | null) => ({ originalId: 'x', playerId, injuredId: null });
+    expect(isIncompleteCouple([pos('Jan'), pos(null)])).toBe(true);
+    expect(isIncompleteCouple([pos('Jan'), pos('Jurgen')])).toBe(false);
+    expect(isIncompleteCouple([pos(null), pos(null)])).toBe(false);
+  });
+});
+
+describe('replayLive: undo = replay without the last action', () => {
+  it('reproduces every intermediate state from the start', () => {
+    const actions: LiveAction[] = [
+      { type: 'play', category: 'menDoubles', index: 0 },
+      injureKoen,
+      didierForKoen,
+      rearrangeSingles,
+    ];
+    const states = actions.map((_, n) => replayLive(exampleStart(), actions.slice(0, n), ROSTERS));
+    expect(states[0].matches).toEqual(exampleStart());
+    expect(singlesIds(states[3], 'playerId')).toEqual(['Sylvio', 'Didier', 'Joost', 'Ivan']);
+    expect(replayLive(exampleStart(), actions, ROSTERS)).toEqual(
+      replayLive(exampleStart(), actions, ROSTERS),
+    );
   });
 });
 
@@ -129,153 +217,51 @@ describe('maxMatchesFor (S8.3.2.1)', () => {
   });
 });
 
-describe('computeReplacerOptions (S8.3.2.1 example)', () => {
-  // Injured: Koen, doubles ranking 10. Candidates: Didier(11,male - eligible), Ivan(9,male - too good),
-  // Ivana(11,female - wrong gender), Koen himself excluded.
-  const koen = player('Koen', 'male', 10, 10);
-  const didier = player('Didier', 'male', 11, 11);
-  const ivan = player('Ivan', 'male', 9, 9);
-  const ivana = player('Ivana', 'female', 11, 11);
-  const roster = [koen, didier, ivan, ivana];
-
-  it('only allows same-gender players with an equal-or-worse ranking', () => {
-    const counts = countEffectiveAssignments('home', emptyMenSetup(), 'men', [], []);
-    const options = computeReplacerOptions(
-      roster,
-      koen,
-      'menDoubles',
-      counts,
-      maxMatchesFor('men'),
-      'home',
-      [],
-      null,
-    );
-    expect(options.map((p) => p.id)).toEqual(['Didier']);
-  });
-
-  it('excludes a candidate already at their max number of matches of that kind', () => {
-    const setup = emptyMenSetup();
-    setup.menDoubles[0] = { player1Id: 'Didier', player2Id: 'Ivan' };
-    setup.menDoubles[1] = { player1Id: 'Didier', player2Id: 'Ivan' };
-    const counts = countEffectiveAssignments('home', setup, 'men', [], []);
-    const options = computeReplacerOptions(
-      roster,
-      koen,
-      'menDoubles',
-      counts,
-      maxMatchesFor('men'),
-      'home',
-      [],
-      null,
-    );
-    expect(options.map((p) => p.id)).toEqual([]);
-  });
-
-  it('excludes a candidate who is themselves currently injured', () => {
-    const counts = countEffectiveAssignments('home', emptyMenSetup(), 'men', [], []);
-    const injuries = [{ id: 'i1', side: 'home' as const, playerId: 'Didier' }];
-    const options = computeReplacerOptions(
-      roster,
-      koen,
-      'menDoubles',
-      counts,
-      maxMatchesFor('men'),
-      'home',
-      injuries,
-      null,
-    );
-    expect(options.map((p) => p.id)).toEqual([]);
-  });
-});
-
-describe('doublesOrderCheckEntries / singlesOrderCheckEntries (S8.3.2.2 / S8.3.2.3)', () => {
-  const jan = player('Jan', 'male', 7, 7);
-  const jurgen = player('Jurgen', 'male', 8, 8);
-  const piet = player('Piet', 'male', 2, 2);
-  const players = [jan, jurgen, piet];
-
-  it('excludes a partially-replaced pair from the order check (ranking ignored, S8.3.2.2)', () => {
-    // Jan (rank 7) injured and replaced by Piet (rank 2, much better) -- would normally break order,
-    // but since only one half of the pair was replaced, this slot must be exempted.
-    const injuries: InjuryRecord[] = [{ id: 'i1', side: 'home', playerId: 'Jan' }];
-    const replacements: ReplacementRecord[] = [
-      {
-        side: 'home',
-        category: 'menDoubles',
-        index: 0,
-        injuredPlayerId: 'Jan',
-        replacerId: 'Piet',
-      },
-    ];
-    const pairs = [{ player1Id: 'Jan', player2Id: 'Jurgen' }];
-    const entries = doublesOrderCheckEntries(
-      'home',
-      'menDoubles',
-      pairs,
-      new Set(),
-      players,
-      injuries,
-      replacements,
-      'HD',
-    );
-    expect(entries).toEqual([]);
-  });
-
-  it('includes a singles slot replacement in the order check (S8.3.2.3 example)', () => {
-    // HE1: Sylvio(9 as a stand-in), HE2: Koen(10) replaced by Didier(11) -- order should now be checked.
-    const sylvio = player('Sylvio', 'male', 9, 9);
-    const didier = player('Didier', 'male', 11, 11);
-    const joost = player('Joost', 'male', 10, 10);
-    const allPlayers = [sylvio, didier, joost];
-    const injuries: InjuryRecord[] = [{ id: 'i1', side: 'home', playerId: 'Koen' }];
-    const replacements: ReplacementRecord[] = [
-      {
-        side: 'home',
-        category: 'menSingles',
-        index: 1,
-        injuredPlayerId: 'Koen',
-        replacerId: 'Didier',
-      },
-    ];
-    const slots = ['Sylvio', 'Koen', 'Joost'];
-    const entries = singlesOrderCheckEntries(
-      'home',
-      'menSingles',
-      slots,
-      new Set(),
-      allPlayers,
-      injuries,
-      replacements,
-      'HE',
-    );
-    expect(entries).toEqual([
-      { label: 'HE1', key: [9] },
-      { label: 'HE2', key: [11] },
-      { label: 'HE3', key: [10] },
+describe('sortByRankThenName (S8.3.2.1)', () => {
+  it('orders by ranking first, then by name ignoring case', () => {
+    const players = [player('bram', 11, 11), player('Ann', 11, 11), player('zoe', 10, 10)];
+    expect(sortByRankThenName(players, 'doubleRanking').map((p) => p.name)).toEqual([
+      'zoe',
+      'Ann',
+      'bram',
     ]);
   });
 });
 
-function emptyMenSetup(): TeamMatchSetup {
-  return {
-    menDoubles: [
-      { player1Id: null, player2Id: null },
-      { player1Id: null, player2Id: null },
-      { player1Id: null, player2Id: null },
-      { player1Id: null, player2Id: null },
-    ],
-    menSingles: [null, null, null, null],
-    womenDoubles: [
-      { player1Id: null, player2Id: null },
-      { player1Id: null, player2Id: null },
-      { player1Id: null, player2Id: null },
-      { player1Id: null, player2Id: null },
-    ],
-    womenSingles: [null, null, null, null],
-    mixedDoubles: [
-      { maleId: null, femaleId: null },
-      { maleId: null, femaleId: null },
-    ],
-    completed: true,
-  };
-}
+describe('computeReplacerOptions (S8.3.2.1)', () => {
+  function optionsFor(start: LiveMatch[], actions: LiveAction[], index: number, position: number) {
+    const snapshot = replayLive(start, actions, ROSTERS);
+    const match = findMatch(snapshot.matches, { category: 'menDoubles', index })!;
+    return computeReplacerOptions({
+      roster: ROSTER,
+      injuredPlayer: ROSTER.find((p) => p.id === match.home[position].injuredId)!,
+      match,
+      side: 'home',
+      position,
+      snapshot,
+      maxCounts: maxMatchesFor('men'),
+    }).map((p) => p.id);
+  }
+
+  it('only offers same-gender, equal-or-worse ranked, non-injured players, never the partner', () => {
+    // Koen (10) injured in HD1: Sylvio is his partner (and better), Ivana is female.
+    expect(optionsFor(exampleStart(), [injureKoen], 0, 1)).toEqual([
+      'Joost',
+      'Didier',
+      'Piet',
+      'Ivan',
+    ]);
+  });
+
+  it('excludes players already at their max number of doubles', () => {
+    const home = emptyMenSetup();
+    home.menDoubles[0] = { player1Id: 'Koen', player2Id: 'Sylvio' };
+    home.menDoubles[1] = { player1Id: 'Joost', player2Id: 'Ivan' };
+    home.menDoubles[2] = { player1Id: 'Didier', player2Id: 'Piet' };
+    home.menDoubles[3] = { player1Id: 'Didier', player2Id: 'Piet' };
+    const start = buildStartMatches('men', home, emptyMenSetup());
+    const injureJoost: LiveAction = { type: 'injury', side: 'home', playerId: 'Joost' };
+    // Ivan is the partner, Didier and Piet already play 2 doubles, Sylvio is ranked better.
+    expect(optionsFor(start, [injureJoost], 1, 0)).toEqual(['Koen']);
+  });
+});

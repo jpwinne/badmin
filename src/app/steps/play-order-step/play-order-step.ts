@@ -1,7 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { MatchStateService } from '../../services/match-state.service';
 import { proposePlayOrder, proposePlayOrderShortMsg } from '../../services/play-order';
-import { verifyMatchSetup } from '../../services/match-verification';
+import { correctedAwaySetup } from '../../services/match-verification';
 
 /** S7: shows the suggested play order once both team setups are finalised. */
 @Component({
@@ -20,11 +20,8 @@ export class PlayOrderStep {
   /** Uses the same S6.1-corrected away setup (if a fix was needed) that will actually be played. */
   private readonly effectiveAwayTeam = computed(() => {
     const away = this.awayTeam();
-    const result = verifyMatchSetup(this.homeTeam().setup, away.setup, this.competitionType());
-    if (!result.hasConflict || !result.category || !result.correctedAwayPairs) {
-      return away;
-    }
-    return { ...away, setup: { ...away.setup, [result.category]: result.correctedAwayPairs } };
+    const setup = correctedAwaySetup(this.homeTeam().setup, away.setup, this.competitionType());
+    return setup === away.setup ? away : { ...away, setup };
   });
 
   readonly rows = computed(() =>

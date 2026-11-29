@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { MatchStateService } from './services/match-state.service';
 import { ConfirmDialog } from './shared/confirm-dialog/confirm-dialog';
 import { CompetitionTypeStep } from './steps/competition-type-step/competition-type-step';
@@ -9,7 +9,10 @@ import { MatchesOverview } from './steps/matches-overview/matches-overview';
 import { PlayOrderStep } from './steps/play-order-step/play-order-step';
 import { TeamSetupStep } from './steps/team-setup-step/team-setup-step';
 
-/** Application shell: shows the wizard step matching S1-S8 and the global reset action. */
+/**
+ * Application shell: shows the wizard step matching S1-S8, the global reset
+ * action, and the warning when the setup is changed while a match is in play.
+ */
 @Component({
   imports: [
     CompetitionTypeStep,
@@ -30,6 +33,22 @@ export class App {
 
   readonly step = this.matchState.step;
   readonly resetConfirmOpen = signal(false);
+  readonly matchInPlay = this.matchState.matchInPlay;
+  readonly actionCount = computed(() => this.matchState.live().actions.length);
+  readonly setupChangePending = this.matchState.setupChangePending;
+  readonly setupRevision = this.matchState.setupRevision;
+
+  backToMatch(): void {
+    this.matchState.goToStep(9);
+  }
+
+  confirmSetupChange(): void {
+    this.matchState.confirmSetupChange();
+  }
+
+  cancelSetupChange(): void {
+    this.matchState.cancelSetupChange();
+  }
 
   openResetConfirm(): void {
     this.resetConfirmOpen.set(true);

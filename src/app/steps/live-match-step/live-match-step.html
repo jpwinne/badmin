@@ -6,78 +6,51 @@
 
   <div class="top-actions">
     <button type="button" class="btn btn-secondary" (click)="openAddInjury()">Add injury</button>
-    @if (live().history.length > 0) {
+    @if (live().actions.length > 0) {
       <button type="button" class="btn btn-fix-order" (click)="undo()">Undo last action</button>
     }
   </div>
 
-  @if (rearrangeWarnings().length) {
-    <div class="validation-box">
-      @for (w of rearrangeWarnings(); track w.side + w.category) {
-        <p class="error-text">
-          {{ w.text }}
-          @if (w.category === 'mixedDoubles') {
+  <!-- S8.1 / S8.3.2.1: chronological log of played matches and other actions -->
+  <ul class="match-list">
+    @for (row of logRows(); track row.key) {
+      @if (row.match; as match) {
+        <li class="match-row played-row">
+          <span class="match-label">{{ match.label }}</span>
+          @for (s of match.sides; track s.side) {
+            @if (!$first) {
+              <span class="vs-text">VS</span>
+            }
+            <span class="match-detail">
+              @for (pos of s.positions; track pos.position) {
+                @if (!$first) {
+                  <span class="position-sep">-</span>
+                }
+                @if (pos.originalText) {
+                  <span class="strike-through">{{ pos.originalText }}</span>
+                }
+                @if (pos.injuredText) {
+                  <span class="position injured">{{ pos.injuredText }}</span>
+                }
+                <span class="position">{{ pos.playerText }}</span>
+              }
+            </span>
+          }
+          @if (row.canUndo) {
             <button
               type="button"
-              class="btn btn-fix-order btn-inline"
-              (click)="rearrangeMixed(w.side)"
+              class="btn btn-secondary play-icon played"
+              (click)="undo()"
+              title="Undo"
             >
-              Arrange
-            </button>
-          } @else if (w.category.includes('Singles')) {
-            <button
-              type="button"
-              class="btn btn-fix-order btn-inline"
-              (click)="rearrangeSingles(w.side, $any(w.category))"
-            >
-              Rearrange singles
-            </button>
-          } @else {
-            <button
-              type="button"
-              class="btn btn-fix-order btn-inline"
-              (click)="rearrangeDoubles(w.side, $any(w.category))"
-            >
-              Arrange doubles
+              ↺
             </button>
           }
-        </p>
-      }
-    </div>
-  }
-
-  <ul class="match-list">
-    @for (row of playedAndInjuryRows(); track row.id) {
-      @if (isPlayedRow(row)) {
-        <li class="match-row played-row">
-          <span class="match-label">{{ castP(row).label }}</span>
-          <span class="match-detail"
-            ><span class="strike-through">{{ castP(row).preHome }}</span
-            >{{ castP(row).home }}<span class="strike-through">{{ castP(row).postHome }}</span>
-          </span>
-          <span class="vs-text">VS</span>
-          <span class="match-detail"
-            ><span class="strike-through">{{ castP(row).preAway }}</span
-            >{{ castP(row).away }}<span class="strike-through">{{ castP(row).postAway }}</span>
-            @if (castP(row).canUndo) {
-              <span class="match-detail">
-                &nbsp;&nbsp;
-                <button
-                  type="button"
-                  class="btn btn-secondary play-icon played"
-                  (click)="undo()"
-                  title="Undo"
-                >
-                  ↺
-                </button>
-              </span>
-            }
-          </span>
         </li>
       } @else {
         <li class="injury-entry">
-          <span>{{ castI(row).text }}</span>
-          @if (castI(row).canUndo) {
+          <span>{{ row.text }}</span>
+          @if (row.canUndo) {
             <button type="button" class="btn btn-secondary play-icon played" (click)="undo()">
               ↺
             </button>
@@ -89,85 +62,65 @@
 
   <ul class="match-list remaining-list">
     @for (row of remainingRows(); track row.label) {
+      <!-- S8.3.2.2 / S8.3.2.3: rearrange warnings sit above the first remaining match of their category -->
+      @for (w of row.warnings; track w.side) {
+        <li class="rearrange-warning">
+          <span class="error-text">{{ w.text }}</span>
+          <button type="button" class="btn btn-fix-order btn-inline" (click)="rearrange(w)">
+            {{ w.buttonText }}
+          </button>
+        </li>
+      }
       <li class="match-row remaining-row">
         <span class="match-label">{{ row.label }}</span>
-        <span class="match-detail">
-          @for (pos of row.homePositions; track pos.index + pos.side + $index) {
-            @if (!$first) {
-              <span class="position-sep">-</span>
-            }
-            <span class="position" [class.injured]="pos.injured">{{ pos.displayText }}</span>
-            @if (pos.injured) {
-              <select (change)="onReplacerChange(pos, $any($event.target).value)">
-                <option value="" [selected]="!pos.selectedReplacerId">no replacer</option>
-                @for (opt of pos.replacerOptions; track opt.id) {
-                  <option [value]="opt.id" [selected]="opt.id === pos.selectedReplacerId">
-                    {{ opt.name }}
-                  </option>
-                }
-              </select>
-            }
+        @for (s of row.sides; track s.side) {
+          @if (!$first) {
+            <span class="vs-text">VS</span>
           }
-        </span>
-        <span class="vs-text">VS</span>
-        <span class="match-detail">
-          @for (pos of row.awayPositions; track pos.index + pos.side + $index) {
-            @if (!$first) {
-              <span class="position-sep">-</span>
+          <span class="match-detail">
+            @for (pos of s.positions; track pos.position) {
+              @if (!$first) {
+                <span class="position-sep">-</span>
+              }
+              @if (pos.originalText) {
+                <span class="strike-through">{{ pos.originalText }}</span>
+              }
+              @if (pos.injuredText) {
+                <span class="position injured">{{ pos.injuredText }}</span>
+                <select (change)="onReplacerChange(pos, $any($event.target).value)">
+                  <option value="" [selected]="!pos.playerId">no replacer</option>
+                  @for (opt of pos.replacerOptions; track opt.id) {
+                    <option [value]="opt.id" [selected]="opt.id === pos.playerId">
+                      {{ opt.label }}
+                    </option>
+                  }
+                </select>
+              } @else {
+                <span class="position">{{ pos.playerText }}</span>
+              }
             }
-            <span class="position" [class.injured]="pos.injured">{{ pos.displayText }}</span>
-            @if (pos.injured) {
-              <select (change)="onReplacerChange(pos, $any($event.target).value)">
-                <option value="" [selected]="!pos.selectedReplacerId">no replacer</option>
-                @for (opt of pos.replacerOptions; track opt.id) {
-                  <option [value]="opt.id" [selected]="opt.id === pos.selectedReplacerId">
-                    {{ opt.name }}
-                  </option>
-                }
-              </select>
-            }
-          }
-        </span>
+          </span>
+        }
         <span class="row-actions">
-          @if (canJoinCouple('home', row.ref, row.homePositions)) {
-            <button
-              type="button"
-              class="btn btn-secondary btn-inline"
-              (click)="
-                openJoinCouple(
-                  'home',
-                  $any(row.ref.category),
-                  row.ref.index,
-                  row.label,
-                  row.homePositions
-                )
-              "
-            >
-              Join couple
-            </button>
-          }
-          @if (canJoinCouple('away', row.ref, row.awayPositions)) {
-            <button
-              type="button"
-              class="btn btn-secondary btn-inline"
-              (click)="
-                openJoinCouple(
-                  'away',
-                  $any(row.ref.category),
-                  row.ref.index,
-                  row.label,
-                  row.awayPositions
-                )
-              "
-            >
-              Join couple
-            </button>
+          @for (s of row.sides; track s.side) {
+            @if (s.canJoinCouple) {
+              <button
+                type="button"
+                class="btn btn-secondary btn-inline"
+                (click)="openJoinCouple(row, s.side)"
+              >
+                Join couple ({{ s.side }})
+              </button>
+            }
           }
           <button type="button" class="btn btn-secondary" (click)="play(row.ref)" title="Play">
             ▶
           </button>
         </span>
       </li>
+      @if (row.playError) {
+        <li class="play-error error-text">{{ row.playError }}</li>
+      }
     }
   </ul>
 

@@ -49,72 +49,90 @@ export interface TeamState {
   setup: TeamMatchSetup;
 }
 
-/** S8.3: one recorded player injury. */
-export interface InjuryRecord {
-  id: string;
-  side: TeamSide;
-  playerId: string;
+/**
+ * S8: one player position of one side within a live match (a single has 1
+ * position, a double/mixed has 2; for mixed: 0 = male, 1 = female).
+ */
+export interface LivePosition {
+  /**
+   * Player from the S3/S5 setup when the match started. Never changes, so the
+   * UI can always show who was originally planned and how he/she got replaced.
+   */
+  originalId: string | null;
+  /** Player who currently plays this position (null = nobody, i.e. forfeit). */
+  playerId: string | null;
+  /**
+   * Set when the player of this position got injured and the gap is still open
+   * (not yet resolved by a rearrange or join). While set, `playerId` is the
+   * chosen replacer (or null), who must be ranked equal or worse (S8.3.2.1).
+   */
+  injuredId: string | null;
 }
 
-/** S8.3.2: the chosen replacer (or null = "no replacer") for one injured player in one slot. */
-export interface ReplacementRecord {
-  side: TeamSide;
-  category: MatchCategory;
-  index: number;
-  injuredPlayerId: string;
-  replacerId: string | null;
+/** S8: one labelled match (e.g. HD2) with the live positions of both sides. */
+export interface LiveMatch extends MatchSlotRef {
+  home: LivePosition[];
+  away: LivePosition[];
+  /** Played matches are frozen: no later action changes them (S8.1). */
+  played: boolean;
 }
+
+/** Categories that consist of couples (two positions per side). */
+export type CoupleCategory = 'menDoubles' | 'womenDoubles' | 'mixedDoubles';
 
 /**
- * S8.1: a played match, snapshotting the ids that actually played on each
- * side at the moment it was played, so later injuries never retroactively
- * change an already-played match's display.
+ * S8: one user action. Actions only carry the user's intent (never a snapshot
+ * of the previous state), so the current state is always
+ * `replay(start, actions)` and undo is simply dropping the last action
+ * (S8.2 / S8.4).
  */
-export interface PlayedMatchRecord extends MatchSlotRef {
-  homeIds: (string | null)[];
-  awayIds: (string | null)[];
-}
-
-/** One entry in the unified undo history (S8.2 / S8.3.2.1 / S8.4): only the last entry is undoable. */
-export type GameEvent =
+export type LiveAction =
   | { type: 'play'; category: MatchCategory; index: number }
-  | { type: 'injury'; injuryId: string }
+  | { type: 'injury'; side: TeamSide; playerId: string }
   | {
-      type: 'rearrangeDoubles';
+      type: 'replace';
       side: TeamSide;
-      category: 'menDoubles' | 'womenDoubles';
-      previous: DoublePair[];
+      category: MatchCategory;
+      index: number;
+      position: number;
+      /** null = "no replacer". */
+      replacerId: string | null;
     }
-  | {
-      type: 'rearrangeMixed';
-      side: TeamSide;
-      previous: MixedPair[];
-    }
-  | {
-      type: 'rearrangeSingles';
-      side: TeamSide;
-      category: 'menSingles' | 'womenSingles';
-      previous: (string | null)[];
-    }
+  | { type: 'rearrange'; side: TeamSide; category: MatchCategory }
   | {
       type: 'joinCouple';
       side: TeamSide;
-      category: 'menDoubles' | 'womenDoubles' | 'mixedDoubles';
+      category: CoupleCategory;
       keepIndex: number;
       mergeIndex: number;
-      previousKeep: DoublePair | MixedPair;
-      previousMerge: DoublePair | MixedPair;
     };
 
-/** S8: all live-play state layered on top of the static S3/S5 setups. */
+/** Rosters of both teams, frozen when the match starts. */
+export type LiveRosters = Record<TeamSide, TeamPlayer[]>;
+
+/** S8: the persisted live state: an immutable starting point plus the chronological action log. */
 export interface LiveMatchState {
-  /** Newest-played first (S8.1 "moves the match to the top"). */
-  playedOrder: PlayedMatchRecord[];
-  /** Chronological, oldest first. */
-  injuries: InjuryRecord[];
-  replacements: ReplacementRecord[];
-  /** Chronological; undo always reverses the last entry (unified undo, S8.2 / S8.4). */
-  history: GameEvent[];
+  /** All matches as they were when the match started (S7 -> S8), incl. the S6.1 correction. */
+  start: LiveMatch[];
+  /**
+   * Both rosters as they were when the match started, so names and rankings
+   * used while replaying never change afterwards (S8.3.2.1 / S8.3.2.3).
+   */
+  rosters: LiveRosters;
+  /** Oldest first. */
+  actions: LiveAction[];
+}
+
+/** S8: derived (never persisted) result of replaying all actions on top of the start. */
+export interface LiveSnapshot {
+  /** All matches in natural order (HD1..HE4), with their current positions. */
+  matches: LiveMatch[];
+  /** Injured players, in injury order. */
+  injuries: { side: TeamSide; playerId: string }[];
+  /** Played matches, in play order (oldest first). */
+  playedOrder: MatchSlotRef[];
+  /** `${side}:${category}` keys where a couple was joined and the order must be re-checked (S8.3.2.2). */
+  joinedCategories: string[];
 }
 
 /**

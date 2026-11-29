@@ -1,101 +1,108 @@
-import { Component, computed, inject, Signal, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import {
-  InjuryRecord,
+  CoupleCategory,
+  LiveAction,
+  LiveMatch,
+  LivePosition,
+  LiveSnapshot,
   MatchCategory,
   MatchSlotRef,
-  PlayedMatchRecord,
-  TeamMatchSetup,
   TeamSide,
-  TeamState,
 } from '../../models/match-state.model';
 import { TeamPlayer } from '../../models/player.model';
 import {
-  allMatchSlots,
   computeReplacerOptions,
-  countEffectiveAssignments,
-  effectiveDoublePair,
-  effectiveMixedPair,
-  effectiveSingle,
-  findReplacement,
+  findMatch,
   gameKindOf,
-  isFullyReplaced,
   isIncompleteCouple,
-  isInjured,
   labelFor,
   maxMatchesFor,
-  resolvePosition,
+  needsRearrange,
+  rankingField,
+  rearrangeableCategories,
+  sidesBlockingPlay,
+  unplayedMatchesOf,
 } from '../../services/live-match';
+import { applyAction } from '../../services/live-replay';
 import { MatchStateService } from '../../services/match-state.service';
+import { proposePlayOrderShortMsg } from '../../services/play-order';
 import { AddInjuryDialog } from './add-injury-dialog/add-injury-dialog';
 import { JoinCoupleDialog, JoinCoupleOption } from './join-couple-dialog/join-couple-dialog';
-import { proposePlayOrderShortMsg } from '../../services/play-order';
 
-type DoubleCategory = 'menDoubles' | 'womenDoubles';
-type SingleCategory = 'menSingles' | 'womenSingles';
-type GroupCategory = 'menDoubles' | 'womenDoubles' | 'mixedDoubles';
+const SIDES: TeamSide[] = ['home', 'away'];
 
-/** One rendered position (a single player slot) within a match row (S8.3.2). */
+/** One rendered player position within a match row (S8.3.2). */
 export interface PositionView {
   side: TeamSide;
   category: MatchCategory;
   index: number;
-  originalId: string | null;
-  effectiveId: string | null;
-  injured: boolean;
-  displayText: string;
-  replacerOptions: TeamPlayer[];
-  selectedReplacerId: string | null;
+  position: number;
+  /** Original (start) player, shown struck through when he/she no longer plays this position. */
+  originalText: string | null;
+  /** Injured player whose gap is still open (S8.3.2.1); a replacer dropdown is shown next to it. */
+  injuredText: string | null;
+  /** Player that currently plays this position, or '----'. */
+  playerText: string;
+  playerId: string | null;
+  /** S8.3.2.1: eligible replacers, labelled e.g. 'Didier (11)' with the ranking of this game kind. */
+  replacerOptions: { id: string; label: string }[];
 }
 
-/** One row of the "remaining matches" list (S8.1 / S8.3). */
-export interface RemainingRow {
+/** One side (home or away) of a rendered match. */
+export interface SideView {
+  side: TeamSide;
+  positions: PositionView[];
+  canJoinCouple: boolean;
+}
+
+/** One rendered match row, used for both played and remaining matches (S8.1 / S8.3). */
+export interface MatchView {
   ref: MatchSlotRef;
   label: string;
-  homePositions: PositionView[];
-  awayPositions: PositionView[];
+  sides: SideView[];
 }
 
-/** One rendered entry of the already-played list (S8.1 / S8.2). */
-export interface PlayedRow {
-  // e.g. HD2
-  id: string;
-  // e.g. HD2
-  label: string;
-  // to be shown in strike through mode (original first player)
-  preHome: string;
-  // the home team players
-  home: string;
-  // to be shown in strike through mode (original second player)
-  postHome: string;
-  // same for away players
-  preAway: string;
-  away: string;
-  postAway: string;
-  // can we undo this now
+/** One entry of the chronological action log (S8.1 / S8.2 / S8.3.2.1 / S8.4). */
+export interface LogRow {
+  key: string;
+  /** Set for a 'play' action: the match as it was played. */
+  match: MatchView | null;
+  /** Set for every other action: a one line description. */
+  text: string | null;
   canUndo: boolean;
-  eventOrderId: number; // this should have an event orderId, such that we can order injuries and played matches
 }
 
-/** One rendered injury log entry (S8.3.2.1 / S8.4). */
-export interface InjuryRow {
-  id: string;
-  text: string;
-  canUndo: boolean;
-  eventOrderId: number; // this should have an event orderId, such that we can order injuries and played matches
-}
-
-/** One "needs rearrange" banner shown above the remaining matches (S8.3.2.2 / S8.3.2.3). */
+/**
+ * One "needs rearrange" warning (S8.3.2.2 / S8.3.2.3), shown just above the
+ * first remaining match of its category.
+ */
 export interface RearrangeWarning {
   side: TeamSide;
   category: MatchCategory;
   text: string;
+  buttonText: string;
 }
 
-function refKey(ref: MatchSlotRef): string {
+function sideWord(side: TeamSide): string {
+  return side === 'home' ? 'Home team' : 'Away team';
+}
+
+/** One remaining (unplayed) match row with what is shown around it. */
+export interface RemainingRow extends MatchView {
+  /** Rearrange warnings for this category, shown above its first remaining match. */
+  warnings: RearrangeWarning[];
+  /** Error after trying to play while the category still has to be rearranged. */
+  playError: string | null;
+}
+
+function slotKey(ref: MatchSlotRef): string {
   return `${ref.category}:${ref.index}`;
 }
 
-/** S8: play the entire competition (played list, injury log, remaining matches). */
+/**
+ * S8: play the entire competition. Everything shown here is derived from the
+ * replayed live snapshot (start matches + action log) of the MatchStateService.
+ */
 @Component({
   imports: [AddInjuryDialog, JoinCoupleDialog],
   selector: 'app-live-match-step',
@@ -109,91 +116,29 @@ export class LiveMatchStep {
   readonly homeTeam = this.matchState.homeTeam;
   readonly awayTeam = this.matchState.awayTeam;
   readonly live = this.matchState.live;
+  readonly snapshot = this.matchState.liveSnapshot;
 
   readonly addInjuryOpen = signal(false);
   readonly joinCoupleTarget = signal<{
     side: TeamSide;
-    category: GroupCategory;
+    category: CoupleCategory;
     index: number;
     label: string;
     options: JoinCoupleOption[];
   } | null>(null);
 
-  private readonly playedSet = computed(() => new Set(this.live().playedOrder.map(refKey)));
+  /** S8.1 / S8.3.2.1: played matches and other actions, in the order they happened. */
+  readonly logRows = computed(() => this.buildLogRows());
 
-  readonly playedRows = computed(() =>
-    this.live()
-      .playedOrder.map((ref, i) => this.buildPlayedRow(ref, i))
-      .reverse(),
+  /**
+   * S8.3.2.2 / S8.3.2.3: set when the user tries to play a match of a category
+   * that must be rearranged first; it disappears as soon as any action happens.
+   */
+  private readonly playError = signal<{ key: string; text: string; actionCount: number } | null>(
+    null,
   );
 
-  readonly injuryRows = computed(() => this.live().injuries.map((inj) => this.buildInjuryRow(inj)));
-
-  readonly playedAndInjuryRows = computed(() =>
-    this.joinPlayerAndInjuries(
-      this.live()
-        .playedOrder.map((ref, i) => this.buildPlayedRow(ref, i))
-        .reverse(),
-      this.live().injuries.map((inj) => this.buildInjuryRow(inj)),
-    ),
-  );
-
-  public castP(row: PlayedRow | InjuryRow): PlayedRow {
-    return row as PlayedRow;
-  }
-
-  public castI(row: PlayedRow | InjuryRow): InjuryRow {
-    return row as InjuryRow;
-  }
-
-  public isPlayedRow(row: PlayedRow | InjuryRow): boolean {
-    return 'home' in row;
-  }
-
-  private joinPlayerAndInjuries(
-    playedRows: PlayedRow[],
-    injuries: InjuryRow[],
-  ): (PlayedRow | InjuryRow)[] {
-    let all: (PlayedRow | InjuryRow)[] = [];
-    let playIndex = 0;
-    let injuryIndex = 0;
-    while (playIndex < playedRows.length || injuryIndex < injuries.length) {
-      let currentPlay = undefined;
-      if (playIndex < playedRows.length) {
-        currentPlay = playedRows[playIndex];
-      }
-      let currentInjury = undefined;
-      if (injuryIndex < injuries.length) {
-        currentInjury = injuries[injuryIndex];
-      }
-      if (currentPlay == undefined && currentInjury != null) {
-        all.push(currentInjury);
-        ++injuryIndex;
-      } else if (currentInjury == undefined && currentPlay != null) {
-        all.push(currentPlay);
-        ++playIndex;
-      } else if (currentInjury != null && currentPlay != null) {
-        if (currentInjury.eventOrderId < currentPlay.eventOrderId) {
-          all.push(currentInjury);
-          ++injuryIndex;
-        } else {
-          all.push(currentPlay);
-          ++playIndex;
-        }
-      } else {
-        break;
-      }
-    }
-    return all;
-  }
-
-  readonly remainingRows = computed(() =>
-    allMatchSlots(this.competitionType())
-      .filter((ref) => !this.playedSet().has(refKey(ref)))
-      .map((ref) => this.buildRemainingRow(ref)),
-  );
-
-  readonly rearrangeWarnings = computed(() => this.buildRearrangeWarnings());
+  readonly remainingRows = computed(() => this.buildRemainingRows());
 
   proposedPlayOrderMsg(): string {
     return proposePlayOrderShortMsg(this.competitionType(), this.homeTeam(), this.awayTeam());
@@ -215,545 +160,255 @@ export class LiveMatchStep {
     this.addInjuryOpen.set(false);
   }
 
+  /** S8.1: plays a match, unless its category must be rearranged first (S8.3.2.2 / S8.3.2.3). */
   play(ref: MatchSlotRef): void {
+    const blocking = sidesBlockingPlay(this.snapshot(), this.competitionType(), ref.category);
+    if (blocking.length > 0) {
+      const teams = blocking.map((side) => sideWord(side).toLowerCase()).join(' and ');
+      this.playError.set({
+        key: slotKey(ref),
+        text: `First rearrange the remaining ${this.kindWord(ref.category)} of the ${teams} before playing ${labelFor(ref, this.competitionType())}.`,
+        actionCount: this.live().actions.length,
+      });
+      return;
+    }
+    this.playError.set(null);
     this.matchState.playMatch(ref.category, ref.index);
   }
 
-  onReplacerChange(position: PositionView, replacerId: string): void {
+  onReplacerChange(pos: PositionView, replacerId: string): void {
     this.matchState.setReplacement(
-      position.side,
-      position.category,
-      position.index,
-      position.originalId!,
+      pos.side,
+      pos.category,
+      pos.index,
+      pos.position,
       replacerId || null,
     );
   }
 
-  /** True for a doubles/mixed row where exactly one side has an incomplete (one-player) couple. */
-  isIncomplete(positions: PositionView[]): boolean {
-    return positions.length === 2 && positions.filter((p) => p.effectiveId !== null).length === 1;
+  rearrange(warning: RearrangeWarning): void {
+    this.matchState.rearrange(warning.side, warning.category);
   }
 
-  canJoinCouple(side: TeamSide, ref: MatchSlotRef, positions: PositionView[]): boolean {
-    if (ref.category === 'menSingles' || ref.category === 'womenSingles') {
-      return false;
-    }
-    if (!this.isIncomplete(positions)) {
-      return false;
-    }
-    const survivorId = positions.find((p) => p.effectiveId !== null)!.effectiveId!;
-    return this.incompleteSlots(side, ref.category as GroupCategory).some(
-      (o) => o.survivorId !== survivorId,
-    );
-  }
-
-  openJoinCouple(
-    side: TeamSide,
-    category: GroupCategory,
-    index: number,
-    label: string,
-    positions: PositionView[],
-  ): void {
-    const survivorId = positions.find((p) => p.effectiveId !== null)!.effectiveId!;
-    const options = this.incompleteSlots(side, category).filter(
-      (o) => o.index !== index && o.survivorId !== survivorId,
-    );
-    this.joinCoupleTarget.set({ side, category, index, label, options });
+  openJoinCouple(row: MatchView, side: TeamSide): void {
+    const category = row.ref.category as CoupleCategory;
+    const options = this.joinOptions(side, category, row.ref.index);
+    this.joinCoupleTarget.set({ side, category, index: row.ref.index, label: row.label, options });
   }
 
   closeJoinCouple(): void {
     this.joinCoupleTarget.set(null);
   }
 
-  rearrangeDoubles(side: TeamSide, category: DoubleCategory): void {
-    this.matchState.rearrangeDoubles(side, category);
+  // ----- views -------------------------------------------------------------
+
+  /** The rosters as frozen at the start of the match. */
+  private roster(side: TeamSide): TeamPlayer[] {
+    return this.live().rosters[side];
   }
 
-  rearrangeSingles(side: TeamSide, category: SingleCategory): void {
-    this.matchState.rearrangeSingles(side, category);
+  private playerText(side: TeamSide, category: MatchCategory, id: string | null): string {
+    const player = this.roster(side).find((p) => p.id === id);
+    return player ? `${player.name} (${player[rankingField(gameKindOf(category))] ?? '?'})` : '';
   }
 
-  rearrangeMixed(side: TeamSide): void {
-    this.matchState.rearrangeMixedDoubles(side);
-  }
-
-  // ----- row builders ----------------------------------------------------
-
-  private buildPlayedRow(record: PlayedMatchRecord, orderIndex: number): PlayedRow {
-    const lastEvent = this.live().history.at(-1);
-    let eventOrderId = 0;
-    for (let hist of this.live().history) {
-      if (hist?.type === 'play' && record.index == hist.index) {
-        break;
-      }
-      ++eventOrderId;
-    }
-    let label = labelFor(record, this.competitionType());
-    let preHome: string | null = '';
-    let postHome: string | null = '';
-    let preAway: string | null = '';
-    let postAway: string | null = '';
-    let homeTeam = this.homeTeam();
-    let homeTeamState: TeamMatchSetup = homeTeam.setup;
-    let awayTeam = this.awayTeam();
-    let awayTeamState: TeamMatchSetup = awayTeam.setup;
-    // need to verify with setup
-    switch (record.category) {
-      case 'menDoubles':
-        preHome =
-          record.homeIds[0] != null &&
-          homeTeamState.menDoubles[record.index].player1Id != record.homeIds[0]
-            ? homeTeamState.menDoubles[record.index].player1Id
-            : '';
-        postHome =
-          record.homeIds[1] != null &&
-          homeTeamState.menDoubles[record.index].player2Id != record.homeIds[1]
-            ? homeTeamState.menDoubles[record.index].player2Id
-            : '';
-        preAway =
-          record.awayIds[0] != null &&
-          awayTeamState.menDoubles[record.index].player1Id != record.awayIds[0]
-            ? awayTeamState.menDoubles[record.index].player1Id
-            : '';
-        postAway =
-          record.awayIds[1] != null &&
-          awayTeamState.menDoubles[record.index].player2Id != record.awayIds[1]
-            ? awayTeamState.menDoubles[record.index].player2Id
-            : '';
-        preHome = this.getPlayerDoubleInfo(preHome, homeTeam.players);
-        postHome = this.getPlayerDoubleInfo(postHome, homeTeam.players);
-        preAway = this.getPlayerDoubleInfo(preAway, awayTeam.players);
-        postAway = this.getPlayerDoubleInfo(postAway, awayTeam.players);
-        break;
-      case 'womenDoubles':
-        preHome =
-          record.homeIds[0] != null &&
-          homeTeamState.womenDoubles[record.index].player1Id != record.homeIds[0]
-            ? homeTeamState.womenDoubles[record.index].player1Id
-            : '';
-        postHome =
-          record.homeIds[1] != null &&
-          homeTeamState.womenDoubles[record.index].player2Id != record.homeIds[1]
-            ? homeTeamState.womenDoubles[record.index].player2Id
-            : '';
-        preAway =
-          record.awayIds[0] != null &&
-          awayTeamState.womenDoubles[record.index].player1Id != record.awayIds[0]
-            ? awayTeamState.womenDoubles[record.index].player1Id
-            : '';
-        postAway =
-          record.awayIds[1] != null &&
-          awayTeamState.womenDoubles[record.index].player2Id != record.awayIds[1]
-            ? awayTeamState.womenDoubles[record.index].player2Id
-            : '';
-        preHome = this.getPlayerDoubleInfo(preHome, homeTeam.players);
-        postHome = this.getPlayerDoubleInfo(postHome, homeTeam.players);
-        preAway = this.getPlayerDoubleInfo(preAway, awayTeam.players);
-        postAway = this.getPlayerDoubleInfo(postAway, awayTeam.players);
-        break;
-      case 'mixedDoubles':
-        preHome =
-          record.homeIds[0] != null &&
-          homeTeamState.mixedDoubles[record.index].maleId != record.homeIds[0]
-            ? homeTeamState.mixedDoubles[record.index].maleId
-            : '';
-        postHome =
-          record.homeIds[1] != null &&
-          homeTeamState.mixedDoubles[record.index].femaleId != record.homeIds[1]
-            ? homeTeamState.mixedDoubles[record.index].femaleId
-            : '';
-        preAway =
-          record.awayIds[0] != null &&
-          awayTeamState.mixedDoubles[record.index].maleId != record.awayIds[0]
-            ? awayTeamState.mixedDoubles[record.index].maleId
-            : '';
-        postAway =
-          record.awayIds[1] != null &&
-          awayTeamState.mixedDoubles[record.index].femaleId != record.awayIds[1]
-            ? awayTeamState.mixedDoubles[record.index].femaleId
-            : '';
-        preHome = this.getPlayerMixedInfo(preHome, homeTeam.players);
-        postHome = this.getPlayerMixedInfo(postHome, homeTeam.players);
-        preAway = this.getPlayerMixedInfo(preAway, awayTeam.players);
-        postAway = this.getPlayerMixedInfo(postAway, awayTeam.players);
-        break;
-      case 'menSingles':
-        preHome =
-          record.homeIds[0] != null && homeTeamState.menSingles[record.index] != record.homeIds[0]
-            ? homeTeamState.menSingles[record.index]
-            : '';
-        preAway =
-          record.awayIds[0] != null && awayTeamState.menSingles[record.index] != record.awayIds[0]
-            ? awayTeamState.menSingles[record.index]
-            : '';
-        preHome = this.getPlayerSingleInfo(preHome, homeTeam.players);
-        preAway = this.getPlayerSingleInfo(preAway, awayTeam.players);
-        break;
-      case 'womenSingles':
-      default:
-        preHome =
-          record.homeIds[0] != null && homeTeamState.womenSingles[record.index] != record.homeIds[0]
-            ? homeTeamState.womenSingles[record.index]
-            : '';
-        preAway =
-          record.awayIds[0] != null && awayTeamState.womenSingles[record.index] != record.awayIds[0]
-            ? awayTeamState.womenSingles[record.index]
-            : '';
-        preHome = this.getPlayerSingleInfo(preHome, homeTeam.players);
-        preAway = this.getPlayerSingleInfo(preAway, awayTeam.players);
-        break;
-    }
-
+  private buildMatchView(match: LiveMatch, snapshot: LiveSnapshot, editable: boolean): MatchView {
     return {
-      id: label,
-      label: label,
-      preHome,
-      home: this.snapshotText(record.category, record.homeIds, this.homeTeam().players),
-      postHome,
-      preAway,
-      away: this.snapshotText(record.category, record.awayIds, this.awayTeam().players),
-      postAway,
-      canUndo: orderIndex === 0 && lastEvent?.type === 'play',
-      eventOrderId: eventOrderId,
+      ref: { category: match.category, index: match.index },
+      label: labelFor(match, this.competitionType()),
+      sides: SIDES.map((side) => ({
+        side,
+        positions: match[side].map((pos, i) =>
+          this.buildPosition(match, side, i, pos, editable ? snapshot : null),
+        ),
+        canJoinCouple: editable && this.canJoinCouple(match, side),
+      })),
     };
   }
 
-  private getPlayerDoubleInfo(id: string | null, players: TeamPlayer[]): string {
-    if (id != null) {
-      let player = players.find((p) => p.id == id);
-      if (player != null) {
-        return player.name + '(' + player.doubleRanking + ')';
-      }
-    }
-    return '';
-  }
-
-  private getPlayerMixedInfo(id: string | null, players: TeamPlayer[]): string {
-    if (id != null) {
-      let player = players.find((p) => p.id == id);
-      if (player != null) {
-        return player.name + '(' + player.mixedRanking + ')';
-      }
-    }
-    return '';
-  }
-
-  private getPlayerSingleInfo(id: string | null, players: TeamPlayer[]): string {
-    if (id != null) {
-      let player = players.find((p) => p.id == id);
-      if (player != null) {
-        return player.name + '(' + player.singleRanking + ')';
-      }
-    }
-    return '';
-  }
-
-  private buildInjuryRow(injury: InjuryRecord): InjuryRow {
-    const team = injury.side === 'home' ? this.homeTeam() : this.awayTeam();
-    const player = team.players.find((p) => p.id === injury.playerId);
-    const sideWord = injury.side === 'home' ? 'home team' : 'away team';
-    const genderWord = player?.gender ?? 'male';
-    const ranks = player ? `${player.singleRanking}/${player.doubleRanking}` : '';
-    const lastEvent = this.live().history.at(-1);
-    let eventOrderId = 0;
-    for (let hist of this.live().history) {
-      if (hist?.type === 'injury' && injury.id == hist.injuryId) {
-        break;
-      }
-      ++eventOrderId;
-    }
-    return {
-      id: injury.id,
-      text: `Injury ${sideWord} ${genderWord} ${player?.name ?? '?'} (${ranks})`,
-      canUndo: lastEvent?.type === 'injury' && lastEvent.injuryId === injury.id,
-      eventOrderId,
-    };
-  }
-
-  private buildRemainingRow(ref: MatchSlotRef): RemainingRow {
-    const homePositions = this.positionsFor('home', ref);
-    const awayPositions = this.positionsFor('away', ref);
-    return { ref, label: labelFor(ref, this.competitionType()), homePositions, awayPositions };
-  }
-
-  private positionsFor(side: TeamSide, ref: MatchSlotRef): PositionView[] {
-    const team = side === 'home' ? this.homeTeam() : this.awayTeam();
-    const { category, index } = ref;
-    if (category === 'mixedDoubles') {
-      const pair = team.setup.mixedDoubles[index];
-      return [
-        this.buildPosition(side, category, index, pair.maleId, team),
-        this.buildPosition(side, category, index, pair.femaleId, team),
-      ];
-    }
-    if (category === 'menDoubles' || category === 'womenDoubles') {
-      const pair = team.setup[category][index];
-      return [
-        this.buildPosition(side, category, index, pair.player1Id, team),
-        this.buildPosition(side, category, index, pair.player2Id, team),
-      ];
-    }
-    return [this.buildPosition(side, category, index, team.setup[category][index], team)];
-  }
-
+  /** S8.3.2: one position; `snapshot` is only given for remaining (editable) matches. */
   private buildPosition(
+    match: LiveMatch,
     side: TeamSide,
-    category: MatchCategory,
-    index: number,
-    originalId: string | null,
-    team: TeamState,
+    position: number,
+    pos: LivePosition,
+    snapshot: LiveSnapshot | null,
   ): PositionView {
-    const { injuries, replacements } = this.live();
-    const injured = !!originalId && isInjured(side, originalId, injuries);
-    const effectiveId = resolvePosition(side, category, index, originalId, injuries, replacements);
-    const original = team.players.find((p) => p.id === originalId);
-    const displayText = original ? `${original.name} (${this.rankOf(original, category)})` : '----';
-    const selectedReplacerId =
-      injured && originalId
-        ? (findReplacement(side, category, index, originalId, replacements) ?? null)
-        : null;
+    const text = (id: string | null) => this.playerText(side, match.category, id);
+    const originalReplaced =
+      !!pos.originalId && pos.originalId !== pos.playerId && pos.originalId !== pos.injuredId;
+    const injuredPlayer = this.roster(side).find((p) => p.id === pos.injuredId);
     const replacerOptions =
-      injured && original
-        ? this.replacerOptionsFor(side, category, index, original, team, selectedReplacerId)
+      snapshot && injuredPlayer
+        ? computeReplacerOptions({
+            roster: this.roster(side),
+            injuredPlayer,
+            match,
+            side,
+            position,
+            snapshot,
+            maxCounts: maxMatchesFor(this.competitionType()),
+          }).map((p) => ({ id: p.id, label: text(p.id) }))
         : [];
     return {
       side,
-      category,
-      index,
-      originalId,
-      effectiveId,
-      injured,
-      displayText,
+      category: match.category,
+      index: match.index,
+      position,
+      originalText: originalReplaced ? text(pos.originalId) : null,
+      injuredText: pos.injuredId ? text(pos.injuredId) : null,
+      playerText: text(pos.playerId) || '----',
+      playerId: pos.playerId,
       replacerOptions,
-      selectedReplacerId,
     };
   }
 
-  private rankOf(player: TeamPlayer, category: MatchCategory): number | undefined {
-    const kind = gameKindOf(category);
-    if (kind === 'single') {
-      return player.singleRanking;
-    }
-    return kind === 'mixed' ? player.mixedRanking : player.doubleRanking;
-  }
+  // ----- action log --------------------------------------------------------
 
-  private replacerOptionsFor(
-    side: TeamSide,
-    category: MatchCategory,
-    index: number,
-    injuredPlayer: TeamPlayer,
-    team: TeamState,
-    selectedReplacerId: string | null,
-  ): TeamPlayer[] {
-    const { injuries, replacements } = this.live();
-    const counts = countEffectiveAssignments(
-      side,
-      team.setup,
-      this.competitionType(),
-      injuries,
-      replacements,
-    );
-    return computeReplacerOptions(
-      team.players,
-      injuredPlayer,
-      category,
-      counts,
-      maxMatchesFor(this.competitionType()),
-      side,
-      injuries,
-      selectedReplacerId,
-    );
-  }
-
-  /** Formats a played match's frozen snapshot ids (S8.1) into display text. */
-  private snapshotText(
-    category: MatchCategory,
-    ids: (string | null)[],
-    players: TeamPlayer[],
-  ): string {
-    if (category === 'mixedDoubles') {
-      const m = players.find((p) => p.id === ids[0]);
-      const f = players.find((p) => p.id === ids[1]);
-      return m && f ? `${m.name} (${m.mixedRanking}) - ${f.name} (${f.mixedRanking})` : '----';
-    }
-    if (category === 'menDoubles' || category === 'womenDoubles') {
-      const p1 = players.find((p) => p.id === ids[0]);
-      const p2 = players.find((p) => p.id === ids[1]);
-      return p1 && p2
-        ? `${p1.name} (${p1.doubleRanking}) - ${p2.name} (${p2.doubleRanking})`
-        : '----';
-    }
-    const p = players.find((pl) => pl.id === ids[0]);
-    return p ? `${p.name} (${p.singleRanking})` : '----';
-  }
-
-  // ----- rearrange warnings & join-couple ---------------------------------
-
-  private buildRearrangeWarnings(): RearrangeWarning[] {
-    const type = this.competitionType();
-    const warnings: RearrangeWarning[] = [];
-    (['home', 'away'] as TeamSide[]).forEach((side) => {
-      if (type === 'men') {
-        this.pushIfNeeded(
-          warnings,
-          side,
-          'menDoubles',
-          this.doublesNeedRearrange(side, 'menDoubles'),
-        );
-        this.pushIfNeeded(
-          warnings,
-          side,
-          'menSingles',
-          this.singlesNeedRearrange(side, 'menSingles'),
-        );
-      } else if (type === 'women') {
-        this.pushIfNeeded(
-          warnings,
-          side,
-          'womenDoubles',
-          this.doublesNeedRearrange(side, 'womenDoubles'),
-        );
-        this.pushIfNeeded(
-          warnings,
-          side,
-          'womenSingles',
-          this.singlesNeedRearrange(side, 'womenSingles'),
-        );
-      } else if (type === 'mixed') {
-        this.pushIfNeeded(
-          warnings,
-          side,
-          'menSingles',
-          this.singlesNeedRearrange(side, 'menSingles'),
-        );
-        this.pushIfNeeded(
-          warnings,
-          side,
-          'womenSingles',
-          this.singlesNeedRearrange(side, 'womenSingles'),
-        );
-        this.pushIfNeeded(warnings, side, 'mixedDoubles', this.mixedNeedsRearrange(side));
+  /** Replays the actions one by one, so every log line is described with the state it acted on. */
+  private buildLogRows(): LogRow[] {
+    const live = this.live();
+    let before: LiveSnapshot = {
+      matches: live.start,
+      injuries: [],
+      playedOrder: [],
+      joinedCategories: [],
+    };
+    return live.actions.map((action, i) => {
+      const after = applyAction(before, action, live.rosters);
+      const row: LogRow = {
+        key: `${i}`,
+        match: null,
+        text: null,
+        canUndo: i === live.actions.length - 1,
+      };
+      const played = action.type === 'play' ? findMatch(after.matches, action) : undefined;
+      if (played) {
+        row.match = this.buildMatchView(played, after, false);
+      } else {
+        row.text = this.describeAction(action, before);
       }
+      before = after;
+      return row;
     });
+  }
+
+  private describeAction(action: LiveAction, before: LiveSnapshot): string {
+    const type = this.competitionType();
+    switch (action.type) {
+      case 'play':
+        return `${labelFor(action, type)} could not be played`;
+      case 'injury':
+        return this.describeInjury(action.side, action.playerId);
+      case 'replace': {
+        const pos = findMatch(before.matches, action)?.[action.side][action.position];
+        const injured = this.playerText(action.side, action.category, pos?.injuredId ?? null);
+        const replacer = this.playerText(action.side, action.category, action.replacerId);
+        const what = action.replacerId ? `replaced by ${replacer}` : 'no replacer';
+        return `${sideWord(action.side)} ${labelFor(action, type)}: ${injured} ${what}`;
+      }
+      case 'rearrange':
+        return `${sideWord(action.side)}: rearranged remaining ${this.kindWord(action.category)}`;
+      case 'joinCouple': {
+        const keep = labelFor({ category: action.category, index: action.keepIndex }, type);
+        const merge = labelFor({ category: action.category, index: action.mergeIndex }, type);
+        return `${sideWord(action.side)}: joined couples ${keep} and ${merge} into ${keep}`;
+      }
+    }
+  }
+
+  /** S8.3.2.1: e.g. 'Injury home team male Koen (8/7)'. */
+  private describeInjury(side: TeamSide, playerId: string): string {
+    const player = this.roster(side).find((p) => p.id === playerId);
+    const ranks = player
+      ? [player.singleRanking, player.doubleRanking, player.mixedRanking]
+          .filter((r) => r != null)
+          .join('/')
+      : '';
+    return `Injury ${sideWord(side).toLowerCase()} ${player?.gender ?? ''} ${player?.name ?? '?'} (${ranks})`;
+  }
+
+  private kindWord(category: MatchCategory): string {
+    const kind = gameKindOf(category);
+    return kind === 'single' ? 'singles' : kind === 'mixed' ? 'mixed doubles' : 'doubles';
+  }
+
+  // ----- rearrange warnings & join couple ----------------------------------
+
+  /**
+   * Remaining matches in natural order. Each rearrange warning is attached to
+   * the first remaining match of its category: right below the already played
+   * matches of that category, or on top of the category when none was played.
+   */
+  private buildRemainingRows(): RemainingRow[] {
+    const snapshot = this.snapshot();
+    const warnings = this.buildRearrangeWarnings(snapshot);
+    const error = this.playError();
+    const errorKey = error?.actionCount === this.live().actions.length ? error.key : null;
+    const seen = new Set<MatchCategory>();
+    return snapshot.matches
+      .filter((m) => !m.played)
+      .map((m) => {
+        const first = !seen.has(m.category);
+        seen.add(m.category);
+        return {
+          ...this.buildMatchView(m, snapshot, true),
+          warnings: first ? warnings.filter((w) => w.category === m.category) : [],
+          playError: errorKey === slotKey(m) ? error!.text : null,
+        };
+      });
+  }
+
+  private buildRearrangeWarnings(snapshot: LiveSnapshot): RearrangeWarning[] {
+    const warnings: RearrangeWarning[] = [];
+    SIDES.forEach((side) =>
+      rearrangeableCategories(this.competitionType()).forEach((category) => {
+        if (!needsRearrange(snapshot, side, category)) {
+          return;
+        }
+        const kind = gameKindOf(category);
+        warnings.push({
+          side,
+          category,
+          text: `${sideWord(side)}: remaining ${this.kindWord(category)} order needs rearranging.`,
+          buttonText:
+            kind === 'single'
+              ? 'Rearrange singles'
+              : kind === 'mixed'
+                ? 'Arrange'
+                : 'Arrange doubles',
+        });
+      }),
+    );
     return warnings;
   }
 
-  private pushIfNeeded(
-    warnings: RearrangeWarning[],
-    side: TeamSide,
-    category: MatchCategory,
-    needed: boolean,
-  ): void {
-    if (needed) {
-      const sideWord = side === 'home' ? 'Home' : 'Away';
-      const kindWord = category.includes('Singles')
-        ? 'singles'
-        : category === 'mixedDoubles'
-          ? 'mixed doubles'
-          : 'doubles';
-      warnings.push({
-        side,
-        category,
-        text: `${sideWord} team: remaining ${kindWord} order needs rearranging.`,
-      });
+  /** S8.3.2.2: other incomplete couples of the same category this one could be joined with. */
+  private joinOptions(side: TeamSide, category: MatchCategory, index: number): JoinCoupleOption[] {
+    const matches = unplayedMatchesOf(this.snapshot().matches, category);
+    const source = matches.find((m) => m.index === index);
+    const survivorOf = (m: LiveMatch) => m[side].find((p) => !!p.playerId)?.playerId ?? null;
+    const sourceSurvivor = source ? survivorOf(source) : null;
+    return matches
+      .filter((m) => m.index !== index && isIncompleteCouple(m[side]))
+      .filter((m) => survivorOf(m) !== sourceSurvivor)
+      .filter((m) => category !== 'mixedDoubles' || this.mixedJoinFits(source, m, side))
+      .map((m) => ({
+        index: m.index,
+        label: labelFor(m, this.competitionType()),
+        survivorId: survivorOf(m)!,
+      }));
+  }
+
+  /** A mixed couple can only be joined when the two survivors are of different gender. */
+  private mixedJoinFits(source: LiveMatch | undefined, other: LiveMatch, side: TeamSide): boolean {
+    return !!source && source[side].every((p, i) => !p.playerId || !other[side][i].playerId);
+  }
+
+  private canJoinCouple(match: LiveMatch, side: TeamSide): boolean {
+    if (gameKindOf(match.category) === 'single' || !isIncompleteCouple(match[side])) {
+      return false;
     }
-  }
-
-  private playedIndices(category: MatchCategory): Set<number> {
-    return new Set(
-      this.live()
-        .playedOrder.filter((m) => m.category === category)
-        .map((m) => m.index),
-    );
-  }
-
-  private doublesNeedRearrange(side: TeamSide, category: DoubleCategory): boolean {
-    const team = side === 'home' ? this.homeTeam() : this.awayTeam();
-    const played = this.playedIndices(category);
-    const { injuries, replacements } = this.live();
-    return team.setup[category].some(
-      (pair, i) =>
-        !played.has(i) &&
-        isFullyReplaced(
-          side,
-          category,
-          i,
-          [pair.player1Id, pair.player2Id],
-          injuries,
-          replacements,
-        ),
-    );
-  }
-
-  private mixedNeedsRearrange(side: TeamSide): boolean {
-    const team = side === 'home' ? this.homeTeam() : this.awayTeam();
-    const played = this.playedIndices('mixedDoubles');
-    const { injuries, replacements } = this.live();
-    return team.setup.mixedDoubles.some(
-      (pair, i) =>
-        !played.has(i) &&
-        isFullyReplaced(
-          side,
-          'mixedDoubles',
-          i,
-          [pair.maleId, pair.femaleId],
-          injuries,
-          replacements,
-        ),
-    );
-  }
-
-  private singlesNeedRearrange(side: TeamSide, category: SingleCategory): boolean {
-    const team = side === 'home' ? this.homeTeam() : this.awayTeam();
-    const played = this.playedIndices(category);
-    const { injuries } = this.live();
-    return team.setup[category].some(
-      (id, i) => !played.has(i) && !!id && isInjured(side, id, injuries),
-    );
-  }
-
-  private incompleteSlots(side: TeamSide, category: GroupCategory): JoinCoupleOption[] {
-    const team = side === 'home' ? this.homeTeam() : this.awayTeam();
-    const played = this.playedIndices(category);
-    const { injuries, replacements } = this.live();
-    const length =
-      category === 'mixedDoubles' ? team.setup.mixedDoubles.length : team.setup[category].length;
-    const options: JoinCoupleOption[] = [];
-    for (let i = 0; i < length; i++) {
-      if (played.has(i)) {
-        continue;
-      }
-      const ids: (string | null)[] =
-        category === 'mixedDoubles'
-          ? Object.values(
-              effectiveMixedPair(
-                side,
-                category,
-                i,
-                team.setup.mixedDoubles[i],
-                injuries,
-                replacements,
-              ),
-            )
-          : Object.values(
-              effectiveDoublePair(
-                side,
-                category,
-                i,
-                team.setup[category][i],
-                injuries,
-                replacements,
-              ),
-            );
-      if (isIncompleteCouple(ids)) {
-        const survivorId = ids.find((id) => id !== null)!;
-        options.push({
-          index: i,
-          label: labelFor({ category, index: i }, this.competitionType()),
-          survivorId,
-        });
-      }
-    }
-    return options;
+    return this.joinOptions(side, match.category, match.index).length > 0;
   }
 }

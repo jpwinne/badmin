@@ -45,6 +45,22 @@ export function verifyMatchSetup(
   return NO_CONFLICT;
 }
 
+/**
+ * S6.2: the away setup that will actually be played, i.e. with the S6.1
+ * identical-match correction applied (unchanged when there is no conflict).
+ */
+export function correctedAwaySetup(
+  homeSetup: TeamMatchSetup,
+  awaySetup: TeamMatchSetup,
+  competitionType: CompetitionType | null,
+): TeamMatchSetup {
+  const result = verifyMatchSetup(homeSetup, awaySetup, competitionType);
+  if (!result.hasConflict || !result.category || !result.correctedAwayPairs) {
+    return awaySetup;
+  }
+  return { ...awaySetup, [result.category]: result.correctedAwayPairs };
+}
+
 function verifyCategory(
   category: DoublesCategory,
   prefix: string,
