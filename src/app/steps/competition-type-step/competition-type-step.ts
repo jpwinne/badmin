@@ -1,4 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
+import { TranslatePipe } from '../../i18n/translate.pipe';
 import { CompetitionType } from '../../models/player.model';
 import { MatchStateService } from '../../services/match-state.service';
 import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
@@ -6,7 +7,7 @@ import { GenderIcon } from '../../shared/gender-icon/gender-icon';
 
 /** S1: select the type of competition match (men, woman or mixed). */
 @Component({
-  imports: [GenderIcon, ConfirmDialog],
+  imports: [GenderIcon, ConfirmDialog, TranslatePipe],
   selector: 'app-competition-type-step',
   styleUrl: './competition-type-step.css',
   templateUrl: './competition-type-step.html',

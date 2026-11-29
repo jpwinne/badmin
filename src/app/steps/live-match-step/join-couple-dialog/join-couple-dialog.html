@@ -1,15 +1,17 @@
 @if (open()) {
   <div class="dialog-backdrop" (click)="cancel()">
     <div class="dialog" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
-      <h3>Join couple</h3>
+      <h3>{{ 'join.title' | t }}</h3>
       <p class="hint-text">
-        Combine {{ sourceLabel() }}'s remaining player with another incomplete couple.
+        {{ 'join.hint' | t: { label: sourceLabel() } }}
       </p>
 
       <div class="field">
-        <label for="joinTarget">Join with</label>
+        <label for="joinTarget">{{ 'join.with' | t }}</label>
         <select id="joinTarget" (change)="selectedIndex.set(+$any($event.target).value)">
-          <option value="" [selected]="selectedIndex() === null" disabled>-- select --</option>
+          <option value="" [selected]="selectedIndex() === null" disabled>
+            {{ 'common.selectOption' | t }}
+          </option>
           @for (opt of options(); track opt.index) {
             <option [value]="opt.index" [selected]="opt.index === selectedIndex()">
               {{ opt.label }}
@@ -19,14 +21,16 @@
       </div>
 
       <div class="dialog-actions">
-        <button type="button" class="btn btn-secondary" (click)="cancel()">Cancel</button>
+        <button type="button" class="btn btn-secondary" (click)="cancel()">
+          {{ 'common.cancel' | t }}
+        </button>
         <button
           type="button"
           class="btn btn-primary"
           [disabled]="selectedIndex() === null"
           (click)="confirm()"
         >
-          Join
+          {{ 'join.join' | t }}
         </button>
       </div>
     </div>

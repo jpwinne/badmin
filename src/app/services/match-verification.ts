@@ -1,6 +1,7 @@
 import { DoublePair, TeamMatchSetup } from '../models/match-state.model';
 import { CompetitionType } from '../models/player.model';
 import { isPairFilled } from './ranking-rules';
+import { Message, msg } from '../i18n/message';
 
 type DoublesCategory = 'menDoubles' | 'womenDoubles';
 
@@ -9,12 +10,12 @@ export interface MatchVerificationResult {
   hasConflict: boolean;
   category: DoublesCategory | null;
   categoryPrefix: string;
-  /** Human readable description of which original matches clashed (S6.1). */
-  conflictDescriptions: string[];
+  /** Which original matches clashed (S6.1), as translatable messages. */
+  conflictDescriptions: Message[];
   /** The corrected away-team pairs for `category`, or null if there was nothing to fix. */
   correctedAwayPairs: DoublePair[] | null;
-  /** Human readable explanation of the swap(s) performed, shown on S6.2. */
-  fixExplanations: string[];
+  /** Explanation of the swap(s) performed, shown on S6.2, as translatable messages. */
+  fixExplanations: Message[];
 }
 
 const NO_CONFLICT: MatchVerificationResult = {
@@ -89,9 +90,9 @@ function describeDuplicates(
   homePairs: DoublePair[],
   awayPairs: DoublePair[],
   prefix: string,
-): string[] {
+): Message[] {
   const seen = new Map<string, number>();
-  const messages: string[] = [];
+  const messages: Message[] = [];
   homePairs.forEach((home, i) => {
     const key = matchKey(home, awayPairs[i]);
     if (!key) {
@@ -100,7 +101,7 @@ function describeDuplicates(
     const earlier = seen.get(key);
     if (earlier !== undefined) {
       messages.push(
-        `${prefix}${earlier + 1} and ${prefix}${i + 1} are identical matches (same players on both sides).`,
+        msg('verify.identical', { first: `${prefix}${earlier + 1}`, second: `${prefix}${i + 1}` }),
       );
     } else {
       seen.set(key, i);
@@ -114,9 +115,9 @@ function resolveDuplicates(
   homePairs: DoublePair[],
   originalAwayPairs: DoublePair[],
   prefix: string,
-): { awayPairs: DoublePair[]; explanations: string[] } {
+): { awayPairs: DoublePair[]; explanations: Message[] } {
   let awayPairs = [...originalAwayPairs];
-  const explanations: string[] = [];
+  const explanations: Message[] = [];
   let index = findFirstDuplicateIndex(homePairs, awayPairs);
   let guard = 0;
   while (index !== -1 && guard < 10) {
@@ -185,7 +186,7 @@ function fixOneDuplicate(
   awayPairs: DoublePair[],
   index: number,
   prefix: string,
-): { awayPairs: DoublePair[]; explanation: string } | null {
+): { awayPairs: DoublePair[]; explanation: Message } | null {
   const playable = playableIndices(homePairs, awayPairs);
   const priorities = (SWAP_PRIORITY[index] ?? []).filter((j) => playable.includes(j));
   for (const j of priorities) {
@@ -193,7 +194,10 @@ function fixOneDuplicate(
     if (findFirstDuplicateIndex(homePairs, attempt) === -1) {
       return {
         awayPairs: attempt,
-        explanation: `Switched ${prefix}${index + 1} and ${prefix}${j + 1} of the away team to avoid identical matches.`,
+        explanation: msg('verify.switched', {
+          first: `${prefix}${index + 1}`,
+          second: `${prefix}${j + 1}`,
+        }),
       };
     }
   }
@@ -201,7 +205,7 @@ function fixOneDuplicate(
   if (perm) {
     return {
       awayPairs: perm,
-      explanation: `Rearranged the away team's ${prefix} matches to avoid identical matches.`,
+      explanation: msg('verify.rearranged', { prefix }),
     };
   }
   return null;

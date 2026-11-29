@@ -1,4 +1,5 @@
 import { Component, input, output } from '@angular/core';
+import { TranslatePipe } from '../../../i18n/translate.pipe';
 import { CompetitionType, TeamPlayer } from '../../../models/player.model';
 
 /**
@@ -6,7 +7,7 @@ import { CompetitionType, TeamPlayer } from '../../../models/player.model';
  * only removes from this match, not from the stored library) and editing.
  */
 @Component({
-  imports: [],
+  imports: [TranslatePipe],
   selector: 'app-player-list',
   styleUrl: './player-list.css',
   templateUrl: './player-list.html',

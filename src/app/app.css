@@ -34,3 +34,16 @@
   margin-top: 0.75rem;
   font-size: 0.9rem;
 }
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.language-select {
+  padding: 0.3rem;
+  border-radius: 0.3rem;
+  border: 1px solid #c9ccd1;
+  font-size: 0.85rem;
+}

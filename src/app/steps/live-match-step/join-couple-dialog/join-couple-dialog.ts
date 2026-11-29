@@ -1,4 +1,5 @@
 import { Component, effect, inject, input, output, signal } from '@angular/core';
+import { TranslatePipe } from '../../../i18n/translate.pipe';
 import { MatchCategory, TeamSide } from '../../../models/match-state.model';
 import { MatchStateService } from '../../../services/match-state.service';
 
@@ -11,7 +12,7 @@ export interface JoinCoupleOption {
 
 /** S8.3.2.2 "join couple": merges this slot's left-over player with another incomplete couple's. */
 @Component({
-  imports: [],
+  imports: [TranslatePipe],
   selector: 'app-join-couple-dialog',
   styleUrl: './join-couple-dialog.css',
   templateUrl: './join-couple-dialog.html',

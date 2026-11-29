@@ -54,7 +54,23 @@ function startLive(s: MatchState): LiveMatchState {
 }
 
 /** Older persisted states used a snapshot/undo model that cannot be replayed: restart live play. */
-function migrate(s: MatchState): MatchState {
+/**
+ * Older states stored the English default team names; an empty name now means
+ * "default", which the view shows in the current language (S2.1.1).
+ */
+function withoutDefaultNames(s: MatchState): MatchState {
+  const clear = (team: TeamState, defaultName: string) =>
+    team.name === defaultName ? { ...team, name: '' } : team;
+  return {
+    ...s,
+    homeTeam: clear(s.homeTeam, 'Home team'),
+    awayTeam: clear(s.awayTeam, 'Away team'),
+  };
+}
+
+/** Brings a state saved by an older version of the app up to date. */
+function migrate(saved: MatchState): MatchState {
+  const s = withoutDefaultNames(saved);
   const live = s.live as Partial<LiveMatchState> | undefined;
   if (Array.isArray(live?.start) && Array.isArray(live?.actions)) {
     // States saved before the rosters were frozen: freeze the current ones.
@@ -68,8 +84,9 @@ function defaultState(): MatchState {
   return {
     step: 1,
     competitionType: null,
-    homeTeam: emptyTeam('Home team'),
-    awayTeam: emptyTeam('Away team'),
+    // Empty = default name, shown in the chosen language: the state stays language independent.
+    homeTeam: emptyTeam(''),
+    awayTeam: emptyTeam(''),
     live: emptyLive(),
   };
 }

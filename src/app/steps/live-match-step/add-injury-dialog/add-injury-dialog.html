@@ -1,10 +1,10 @@
 @if (open()) {
   <div class="dialog-backdrop" (click)="cancel()">
     <div class="dialog" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
-      <h3>Add injury</h3>
+      <h3>{{ 'injury.title' | t }}</h3>
 
       <div class="field">
-        <label>Team</label>
+        <label>{{ 'injury.team' | t }}</label>
         <div class="side-options">
           <label>
             <input
@@ -13,7 +13,7 @@
               [checked]="side() === 'home'"
               (change)="selectSide('home')"
             />
-            Home team
+            {{ 'side.home' | t }}
           </label>
           <label>
             <input
@@ -22,18 +22,18 @@
               [checked]="side() === 'away'"
               (change)="selectSide('away')"
             />
-            Away team
+            {{ 'side.away' | t }}
           </label>
         </div>
       </div>
 
       <div class="field">
-        <label for="injuredPlayer">Player</label>
+        <label for="injuredPlayer">{{ 'injury.player' | t }}</label>
         <select
           id="injuredPlayer"
           (change)="selectedPlayerId.set($any($event.target).value || null)"
         >
-          <option value="" [selected]="!selectedPlayerId()">-- select --</option>
+          <option value="" [selected]="!selectedPlayerId()">{{ 'common.selectOption' | t }}</option>
           @for (p of availablePlayers(); track p.id) {
             <option [value]="p.id" [selected]="p.id === selectedPlayerId()">{{ p.name }}</option>
           }
@@ -41,14 +41,16 @@
       </div>
 
       <div class="dialog-actions">
-        <button type="button" class="btn btn-secondary" (click)="cancel()">Cancel</button>
+        <button type="button" class="btn btn-secondary" (click)="cancel()">
+          {{ 'common.cancel' | t }}
+        </button>
         <button
           type="button"
           class="btn btn-primary"
           [disabled]="!selectedPlayerId()"
           (click)="confirm()"
         >
-          OK
+          {{ 'common.ok' | t }}
         </button>
       </div>
     </div>

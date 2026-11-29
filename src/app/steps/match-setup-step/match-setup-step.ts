@@ -1,4 +1,5 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
+import { TranslatePipe } from '../../i18n/translate.pipe';
 import { DoublePair, MixedPair } from '../../models/match-state.model';
 import { MatchStateService } from '../../services/match-state.service';
 import {
@@ -20,7 +21,7 @@ type SinglesCategory = 'menSingles' | 'womenSingles';
 
 /** S3 / S5: assign the team's own players to the labelled match slots (HD1, HE1, ...). */
 @Component({
-  imports: [DoublesAssignment, SinglesAssignment, MixedDoublesAssignment],
+  imports: [DoublesAssignment, SinglesAssignment, MixedDoublesAssignment, TranslatePipe],
   selector: 'app-match-setup-step',
   styleUrl: './match-setup-step.css',
   templateUrl: './match-setup-step.html',

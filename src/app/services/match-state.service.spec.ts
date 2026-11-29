@@ -192,3 +192,29 @@ describe('MatchStateService: setup changes during match play', () => {
     expect(service.live().actions).toHaveLength(1);
   });
 });
+
+describe('MatchStateService: language independence', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('stores empty default team names, so the view can show them in any language', () => {
+    TestBed.configureTestingModule({ providers: [MatchStateService] });
+    const service = TestBed.inject(MatchStateService);
+    expect(service.homeTeam().name).toBe('');
+    expect(service.awayTeam().name).toBe('');
+  });
+
+  it('migrates the old English default names to empty names', () => {
+    const saved = {
+      step: 2,
+      competitionType: 'men',
+      homeTeam: { name: 'Home team', players: [], playersCompleted: false, setup: {} },
+      awayTeam: { name: 'BC Gent', players: [], playersCompleted: false, setup: {} },
+      live: { start: [], rosters: { home: [], away: [] }, actions: [] },
+    };
+    localStorage.setItem('badmin-match-state', JSON.stringify(saved));
+    TestBed.configureTestingModule({ providers: [MatchStateService] });
+    const service = TestBed.inject(MatchStateService);
+    expect(service.homeTeam().name).toBe('');
+    expect(service.awayTeam().name).toBe('BC Gent');
+  });
+});

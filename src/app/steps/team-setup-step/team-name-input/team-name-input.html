@@ -1,10 +1,10 @@
 <div class="field">
-  <label for="teamName">Team name</label>
+  <label for="teamName">{{ 'team.name' | t }}</label>
   <input
     id="teamName"
     type="text"
     maxlength="64"
-    [value]="name()"
+    [value]="name() | teamName: side()"
     (input)="onInput($any($event.target).value)"
   />
 </div>

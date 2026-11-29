@@ -1,5 +1,6 @@
 import { DoublePair, MixedPair } from '../models/match-state.model';
 import { TeamPlayer } from '../models/player.model';
+import { Message, msg } from '../i18n/message';
 
 /**
  * How many slots must be filled given the available player count (S3.1.1 / S3.1.2).
@@ -19,16 +20,14 @@ export function mandatorySlotCount(
 }
 
 /** Slots must be filled from top to bottom, without leaving a gap before a filled slot (S3.1.1). */
-export function validateContiguousFill(filled: boolean[]): string[] {
-  const errors: string[] = [];
+export function validateContiguousFill(filled: boolean[]): Message[] {
+  const errors: Message[] = [];
   let seenEmpty = false;
   filled.forEach((isFilled, i) => {
     if (!isFilled) {
       seenEmpty = true;
     } else if (seenEmpty) {
-      errors.push(
-        `Slot ${i + 1} is filled while an earlier slot is still empty; fill slots in order.`,
-      );
+      errors.push(msg('rules.gap', { slot: i + 1 }));
     }
   });
   return errors;
@@ -48,13 +47,11 @@ export function compareRankKeys(a: number[], b: number[]): number {
  * Validates that filled slots are ordered best-to-worst by ascending sort key
  * (S3.1.1 / S3.1.2: lowest ranking sum first, ties broken by best individual rank).
  */
-export function validateAscendingOrder(entries: { label: string; key: number[] }[]): string[] {
-  const errors: string[] = [];
+export function validateAscendingOrder(entries: { label: string; key: number[] }[]): Message[] {
+  const errors: Message[] = [];
   for (let i = 0; i < entries.length - 1; i++) {
     if (compareRankKeys(entries[i].key, entries[i + 1].key) > 0) {
-      errors.push(
-        `${entries[i].label} must be ranked equal to or better than ${entries[i + 1].label}.`,
-      );
+      errors.push(msg('rules.order', { better: entries[i].label, worse: entries[i + 1].label }));
     }
   }
   return errors;
@@ -77,11 +74,11 @@ export function validateUsageLimit(
   ids: (string | null | undefined)[],
   max: number,
   nameOf: (id: string) => string,
-): string[] {
-  const errors: string[] = [];
+): Message[] {
+  const errors: Message[] = [];
   countUsage(ids).forEach((count, id) => {
     if (count > max) {
-      errors.push(`${nameOf(id)} is selected ${count} times, but may play at most ${max}.`);
+      errors.push(msg('rules.usage', { name: nameOf(id), count, max }));
     }
   });
   return errors;
@@ -160,4 +157,17 @@ export function fixMixedDoublesOrder(players: TeamPlayer[], pairs: MixedPair[]):
   const result: MixedPair[] = pairs.map(() => ({ maleId: null, femaleId: null }));
   sorted.forEach((pair, i) => (result[i] = pair));
   return result;
+}
+
+/** Used for every player dropdown (S3 setup and S8.3.2.1 replacers). */
+/** Best (lowest) ranking first; equal rankings alphabetically, ignoring case. */
+export function sortByRankThenName(
+  players: TeamPlayer[],
+  field: 'singleRanking' | 'doubleRanking' | 'mixedRanking',
+): TeamPlayer[] {
+  return [...players].sort(
+    (a, b) =>
+      (a[field] ?? Number.MAX_SAFE_INTEGER) - (b[field] ?? Number.MAX_SAFE_INTEGER) ||
+      a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
+  );
 }

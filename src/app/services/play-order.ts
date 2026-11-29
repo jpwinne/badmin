@@ -1,4 +1,5 @@
 import { TeamState } from '../models/match-state.model';
+import { Message, msg } from '../i18n/message';
 import { CompetitionType } from '../models/player.model';
 import { buildMatchRows, MatchRow } from './match-rows';
 
@@ -25,13 +26,9 @@ export function proposePlayOrderShortMsg(
   competitionType: CompetitionType | null,
   home: TeamState,
   away: TeamState,
-): string {
-  let matchRow: MatchRow[] = proposePlayOrder(competitionType, home, away);
-  let matchOrderString = 'Proposed play order: ';
-  for (let match of matchRow) {
-    matchOrderString += match.label + ' ';
-  }
-  return matchOrderString;
+): Message {
+  const labels = proposePlayOrder(competitionType, home, away).map((match) => match.label);
+  return msg('order.proposed', { order: labels.join(' ') });
 }
 
 /** Doubles must be played before singles; for mixed, singles before mixed doubles too. */

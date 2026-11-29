@@ -1,4 +1,6 @@
 import { Component, effect, inject, input, output, signal } from '@angular/core';
+import { TranslationKey } from '../../../i18n/message';
+import { TranslatePipe } from '../../../i18n/translate.pipe';
 import { CompetitionType, Gender, StoredPlayer, TeamPlayer } from '../../../models/player.model';
 import { PlayerStorageService } from '../../../services/player-storage.service';
 import { ConfirmDialog } from '../../../shared/confirm-dialog/confirm-dialog';
@@ -17,7 +19,7 @@ const RANKING_OPTIONS = Array.from({ length: 12 }, (_, i) => i + 1);
  * before overwriting an existing stored entry with the same name.
  */
 @Component({
-  imports: [ConfirmDialog],
+  imports: [ConfirmDialog, TranslatePipe],
   selector: 'app-player-form-dialog',
   styleUrl: './player-form-dialog.css',
   templateUrl: './player-form-dialog.html',
@@ -37,7 +39,7 @@ export class PlayerFormDialog {
   readonly singleRanking = signal<number | null>(null);
   readonly doubleRanking = signal<number | null>(null);
   readonly mixedRanking = signal<number | null>(null);
-  readonly errorMessage = signal<string | null>(null);
+  readonly errorMessage = signal<TranslationKey | null>(null);
   readonly overwriteConfirmOpen = signal(false);
 
   private pendingPlayer: StoredPlayer | null = null;
@@ -113,22 +115,22 @@ export class PlayerFormDialog {
     this.overwriteConfirmOpen.set(false);
   }
 
-  private validate(): string | null {
+  private validate(): TranslationKey | null {
     const name = this.nameValue().trim();
     if (!name) {
-      return 'Player name is required.';
+      return 'form.errNameRequired';
     }
     if (name.length > 32) {
-      return 'Player name may be at most 32 characters.';
+      return 'form.errNameLength';
     }
     if (this.singleRanking() == null) {
-      return 'Single ranking is required.';
+      return 'form.errSingle';
     }
     if (this.doubleRanking() == null) {
-      return 'Double ranking is required.';
+      return 'form.errDouble';
     }
     if (this.needsMixedRanking && this.mixedRanking() == null) {
-      return 'Mixed ranking is required.';
+      return 'form.errMixed';
     }
     return null;
   }

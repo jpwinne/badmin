@@ -1,10 +1,13 @@
 import { Component, computed, effect, input, output } from '@angular/core';
 import { TeamPlayer } from '../../../models/player.model';
+import { Message, msg } from '../../../i18n/message';
+import { TranslatePipe } from '../../../i18n/translate.pipe';
 import {
   mandatorySlotCount,
   singleRankingKey,
   validateAscendingOrder,
   validateContiguousFill,
+  sortByRankThenName,
   validateUsageLimit,
 } from '../../../services/ranking-rules';
 
@@ -13,7 +16,7 @@ import {
  * of a single gender, e.g. HE1-HE4 or DE1-DE4.
  */
 @Component({
-  imports: [],
+  imports: [TranslatePipe],
   selector: 'app-singles-assignment',
   styleUrl: './singles-assignment.css',
   templateUrl: './singles-assignment.html',
@@ -21,6 +24,9 @@ import {
 export class SinglesAssignment {
   readonly players = input.required<TeamPlayer[]>();
   readonly slots = input.required<(string | null)[]>();
+
+  /** Dropdown order: best single ranking first, then name (case insensitive). */
+  readonly sortedPlayers = computed(() => sortByRankThenName(this.players(), 'singleRanking'));
   readonly labelPrefix = input.required<string>();
   readonly slotChange = output<{ index: number; playerId: string | null }>();
   readonly validityChange = output<boolean>();
@@ -72,7 +78,7 @@ export class SinglesAssignment {
 
   getNonSelectedInOtherSlotPlayers(selectedPlayerForThisSlot: string | null): TeamPlayer[] {
     let currentSlots = this.slots();
-    return this.players().filter(
+    return this.sortedPlayers().filter(
       (p) => p.id == selectedPlayerForThisSlot || currentSlots.indexOf(p.id) == -1,
     );
   }

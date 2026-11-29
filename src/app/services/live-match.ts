@@ -7,6 +7,7 @@ import {
   TeamSide,
 } from '../models/match-state.model';
 import { CompetitionType, TeamPlayer } from '../models/player.model';
+import { sortByRankThenName } from './ranking-rules';
 
 /** The kind of game a category represents, which determines the ranking field and player cap. */
 export type GameKind = 'double' | 'single' | 'mixed';
@@ -166,6 +167,27 @@ export function sidesBlockingPlay(
   );
 }
 
+/**
+ * S7 / S8: the usual play order is all doubles first, then all singles, and
+ * (mixed competition) the mixed doubles last. Lower phase = played earlier.
+ */
+export function playPhaseOf(category: MatchCategory): number {
+  const kind = gameKindOf(category);
+  return kind === 'double' ? 0 : kind === 'single' ? 1 : 2;
+}
+
+/**
+ * S8.1: unplayed matches of an earlier phase than this category. When not
+ * empty, playing this match breaks the usual order (only a warning).
+ */
+export function unplayedEarlierMatches(
+  snapshot: LiveSnapshot,
+  category: MatchCategory,
+): LiveMatch[] {
+  const phase = playPhaseOf(category);
+  return snapshot.matches.filter((m) => !m.played && playPhaseOf(m.category) < phase);
+}
+
 export interface AssignmentCounts {
   double: number;
   single: number;
@@ -243,16 +265,4 @@ export function computeReplacerOptions(q: ReplacerQuery): TeamPlayer[] {
     );
   });
   return sortByRankThenName(eligible, field);
-}
-
-/** Best (lowest) ranking first; equal rankings alphabetically, ignoring case. */
-export function sortByRankThenName(
-  players: TeamPlayer[],
-  field: 'singleRanking' | 'doubleRanking' | 'mixedRanking',
-): TeamPlayer[] {
-  return [...players].sort(
-    (a, b) =>
-      (a[field] ?? Number.MAX_SAFE_INTEGER) - (b[field] ?? Number.MAX_SAFE_INTEGER) ||
-      a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
-  );
 }

@@ -1,14 +1,16 @@
 @if (open()) {
   <div class="dialog-backdrop" (click)="onCancel()">
     <div class="dialog" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
-      <h3>{{ title() }}</h3>
+      <h3>{{ title() || ('common.pleaseConfirm' | t) }}</h3>
       <p>{{ message() }}</p>
       <div class="dialog-actions">
-        <button type="button" class="btn btn-secondary" (click)="onCancel()">
-          {{ cancelLabel() }}
-        </button>
+        @if (showCancel()) {
+          <button type="button" class="btn btn-secondary" (click)="onCancel()">
+            {{ cancelLabel() || ('common.cancel' | t) }}
+          </button>
+        }
         <button type="button" class="btn btn-primary" (click)="onConfirm()">
-          {{ confirmLabel() }}
+          {{ confirmLabel() || ('common.yes' | t) }}
         </button>
       </div>
     </div>

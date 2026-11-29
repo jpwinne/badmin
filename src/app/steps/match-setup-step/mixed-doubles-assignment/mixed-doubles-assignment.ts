@@ -1,17 +1,20 @@
 import { Component, computed, effect, input, output } from '@angular/core';
 import { MixedPair } from '../../../models/match-state.model';
 import { TeamPlayer } from '../../../models/player.model';
+import { Message, msg } from '../../../i18n/message';
+import { TranslatePipe } from '../../../i18n/translate.pipe';
 import {
   isMixedPairFilled,
   mixedRankingKey,
   validateAscendingOrder,
   validateContiguousFill,
+  sortByRankThenName,
   validateUsageLimit,
 } from '../../../services/ranking-rules';
 
 /** S3.3.3: assigns players to the 2 mixed double slots (MD1, MD2). */
 @Component({
-  imports: [],
+  imports: [TranslatePipe],
   selector: 'app-mixed-doubles-assignment',
   styleUrl: './mixed-doubles-assignment.css',
   templateUrl: './mixed-doubles-assignment.html',
@@ -20,6 +23,10 @@ export class MixedDoublesAssignment {
   readonly males = input.required<TeamPlayer[]>();
   readonly females = input.required<TeamPlayer[]>();
   readonly pairs = input.required<MixedPair[]>();
+
+  /** Dropdown order: best mixed ranking first, then name (case insensitive). */
+  readonly sortedMales = computed(() => sortByRankThenName(this.males(), 'mixedRanking'));
+  readonly sortedFemales = computed(() => sortByRankThenName(this.females(), 'mixedRanking'));
   readonly pairChange = output<{ index: number; pair: MixedPair }>();
   readonly validityChange = output<boolean>();
   readonly fixableChange = output<boolean>();
@@ -83,7 +90,7 @@ export class MixedDoublesAssignment {
   }
 
   /** S3.3.3: each player may play at most one of the 2 mixed games. */
-  private playerUsageErrors(): string[] {
+  private playerUsageErrors(): Message[] {
     const maleIds = this.pairs().map((p) => p.maleId);
     const femaleIds = this.pairs().map((p) => p.femaleId);
     return [

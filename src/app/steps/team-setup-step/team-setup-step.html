@@ -1,8 +1,10 @@
 <div class="card">
   <!-- step 2 (home) or step 4 (away) team players choosing (not matches yet) -->
-  <h2>{{ stepLabel() }}. {{ side() === 'home' ? 'Home' : 'Away' }} team players</h2>
+  <h2>
+    {{ (side() === 'home' ? 'team.titleHome' : 'team.titleAway') | t: { step: stepLabel() } }}
+  </h2>
 
-  <app-team-name-input [name]="team().name" (nameChange)="setName($event)" />
+  <app-team-name-input [name]="team().name" [side]="side()" (nameChange)="setName($event)" />
 
   @if (showMale()) {
     <div class="button-row">
@@ -12,7 +14,7 @@
         [disabled]="maleAtMax()"
         (click)="openAddPlayer('male')"
       >
-        <app-gender-icon kind="male" /> New male player
+        <app-gender-icon kind="male" /> {{ 'team.newMale' | t }}
       </button>
       <button
         type="button"
@@ -20,7 +22,7 @@
         [disabled]="maleAtMax()"
         (click)="openLoadDialog('male')"
       >
-        Load male player
+        {{ 'team.loadMale' | t }}
       </button>
     </div>
   }
@@ -33,7 +35,7 @@
         [disabled]="femaleAtMax()"
         (click)="openAddPlayer('female')"
       >
-        <app-gender-icon kind="female" /> New female player
+        <app-gender-icon kind="female" /> {{ 'team.newFemale' | t }}
       </button>
       <button
         type="button"
@@ -41,21 +43,21 @@
         [disabled]="femaleAtMax()"
         (click)="openLoadDialog('female')"
       >
-        Load female player
+        {{ 'team.loadFemale' | t }}
       </button>
     </div>
   }
 
   <app-player-list
     [players]="malePlayers()"
-    title="Male players"
+    [title]="'team.malePlayers' | t"
     [competitionType]="competitionType()"
     (edit)="openEditPlayer($event)"
     (remove)="removePlayer($event)"
   />
   <app-player-list
     [players]="femalePlayers()"
-    title="Female players"
+    [title]="'team.femalePlayers' | t"
     [competitionType]="competitionType()"
     (edit)="openEditPlayer($event)"
     (remove)="removePlayer($event)"
@@ -63,21 +65,23 @@
 
   @if (validationErrors().length) {
     <div class="validation-box">
-      @for (err of validationErrors(); track err) {
-        <p class="error-text">{{ err }}</p>
+      @for (err of validationErrors(); track $index) {
+        <p class="error-text">{{ err | t }}</p>
       }
     </div>
   }
 
   <div class="step-actions">
-    <button type="button" class="btn btn-secondary" (click)="back()">Back</button>
+    <button type="button" class="btn btn-secondary" (click)="back()">
+      {{ 'common.back' | t }}
+    </button>
     <button
       type="button"
       class="btn btn-primary"
       [disabled]="validationErrors().length > 0"
       (click)="complete()"
     >
-      Complete players list
+      {{ 'team.complete' | t }}
     </button>
   </div>
 </div>

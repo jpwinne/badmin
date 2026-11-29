@@ -1,11 +1,13 @@
 import { Component, computed, inject } from '@angular/core';
+import { TeamNamePipe, TranslatePipe } from '../../i18n/translate.pipe';
+import { Message } from '../../i18n/message';
 import { MatchStateService } from '../../services/match-state.service';
 import { proposePlayOrder, proposePlayOrderShortMsg } from '../../services/play-order';
 import { correctedAwaySetup } from '../../services/match-verification';
 
 /** S7: shows the suggested play order once both team setups are finalised. */
 @Component({
-  imports: [],
+  imports: [TranslatePipe, TeamNamePipe],
   selector: 'app-play-order-step',
   styleUrl: './play-order-step.css',
   templateUrl: './play-order-step.html',
@@ -36,7 +38,7 @@ export class PlayOrderStep {
     this.matchState.startMatch();
   }
 
-  proposedPlayOrderMsg(): string {
+  proposedPlayOrderMsg(): Message {
     return proposePlayOrderShortMsg(
       this.competitionType(),
       this.homeTeam(),

@@ -1,4 +1,6 @@
 import { Component, effect, inject, input, output, signal } from '@angular/core';
+import { Message, msg } from '../../../i18n/message';
+import { TranslatePipe } from '../../../i18n/translate.pipe';
 import { CompetitionType, Gender, StoredPlayer, TeamPlayer } from '../../../models/player.model';
 import { PlayerStorageService } from '../../../services/player-storage.service';
 
@@ -19,7 +21,7 @@ const RANKING_OPTIONS = Array.from({ length: 12 }, (_, i) => i + 1);
  * a ranking needed for the current competition type get inline dropdowns.
  */
 @Component({
-  imports: [],
+  imports: [TranslatePipe],
   selector: 'app-player-load-dialog',
   styleUrl: './player-load-dialog.css',
   templateUrl: './player-load-dialog.html',
@@ -36,7 +38,7 @@ export class PlayerLoadDialog {
 
   readonly rankingOptions = RANKING_OPTIONS;
   readonly rows = signal<LoadRow[]>([]);
-  readonly errorMessage = signal<string | null>(null);
+  readonly errorMessage = signal<Message | null>(null);
 
   constructor() {
     effect(() => {
@@ -71,12 +73,12 @@ export class PlayerLoadDialog {
   add(): void {
     const selectedRows = this.rows().filter((r) => r.selected);
     if (!selectedRows.length) {
-      this.errorMessage.set('Select at least one player.');
+      this.errorMessage.set(msg('load.errSelect'));
       return;
     }
     const incomplete = selectedRows.find((r) => this.missingRanking(r));
     if (incomplete) {
-      this.errorMessage.set(`Please provide all rankings for ${incomplete.player.name}.`);
+      this.errorMessage.set(msg('load.errRankings', { name: incomplete.player.name }));
       return;
     }
     const players = selectedRows.map((r) => this.toStoredPlayer(r));

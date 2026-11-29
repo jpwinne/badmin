@@ -8,6 +8,7 @@ import {
   mandatorySlotCount,
   mixedRankingKey,
   singleRankingKey,
+  sortByRankThenName,
   validateAscendingOrder,
   validateContiguousFill,
   validateUsageLimit,
@@ -125,7 +126,7 @@ describe('validateUsageLimit', () => {
   it('flags a player used more than the allowed number of times', () => {
     const errors = validateUsageLimit(['Jan', 'Joost', 'Jan', 'Ed', 'Jan'], 2, (id) => id);
     expect(errors.length).toBe(1);
-    expect(errors[0]).toContain('Jan');
+    expect(errors[0]).toEqual({ key: 'rules.usage', params: { name: 'Jan', count: 3, max: 2 } });
   });
 });
 
@@ -201,5 +202,16 @@ describe('fixMixedDoublesOrder (S3.4 Fix order)', () => {
     const fixed = fixMixedDoublesOrder(players, pairs);
     expect(fixed[0]).toEqual({ maleId: 'Peter', femaleId: 'Evelyn' });
     expect(fixed[1]).toEqual({ maleId: 'Kurt', femaleId: 'Els' });
+  });
+});
+
+describe('sortByRankThenName (S3 / S8.3.2.1 dropdowns)', () => {
+  it('orders by ranking first, then by name ignoring case', () => {
+    const players = [player('bram', 11), player('Ann', 11), player('zoe', 10)];
+    expect(sortByRankThenName(players, 'doubleRanking').map((p) => p.name)).toEqual([
+      'zoe',
+      'Ann',
+      'bram',
+    ]);
   });
 });

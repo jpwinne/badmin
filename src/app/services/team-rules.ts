@@ -1,4 +1,5 @@
-import { CompetitionType, TeamPlayer } from '../models/player.model';
+import { Message, msg } from '../i18n/message';
+import { CompetitionType, Gender, TeamPlayer } from '../models/player.model';
 
 /**
  * Gender/size constraints per competition type (S1).
@@ -16,34 +17,35 @@ export function getTeamSizeRules(type: CompetitionType) {
 
 /**
  * S2.7: validates whether a team roster may be "completed", returning a list
- * of human readable problems (empty array means the roster is valid).
+ * of problems as translatable messages (empty array means the roster is valid).
  */
-export function validateTeamRoster(type: CompetitionType, players: TeamPlayer[]): string[] {
+export function validateTeamRoster(type: CompetitionType, players: TeamPlayer[]): Message[] {
   const rules = getTeamSizeRules(type);
   const maleCount = players.filter((p) => p.gender === 'male').length;
   const femaleCount = players.filter((p) => p.gender === 'female').length;
-  const errors: string[] = [];
+  const errors: Message[] = [];
   if (players.length < 3) {
-    errors.push('A team requires at least 3 players in total.');
+    errors.push(msg('rules.minTotal', { min: 3 }));
   }
   errors.push(...validateGenderCount('male', maleCount, rules.minMale, rules.maxMale));
   errors.push(...validateGenderCount('female', femaleCount, rules.minFemale, rules.maxFemale));
   if (players.length > rules.maxTotal) {
-    errors.push(`A team may have at most ${rules.maxTotal} players in total.`);
+    errors.push(msg('rules.maxTotal', { max: rules.maxTotal }));
   }
   return errors;
 }
 
-function validateGenderCount(label: string, count: number, min: number, max: number): string[] {
-  const errors: string[] = [];
+function validateGenderCount(gender: Gender, count: number, min: number, max: number): Message[] {
+  const errors: Message[] = [];
+  const male = gender === 'male';
   if (max === 0) {
     return errors;
   }
   if (count < min) {
-    errors.push(`At least ${min} ${label} player(s) required (currently ${count}).`);
+    errors.push(msg(male ? 'rules.minMale' : 'rules.minFemale', { min, count }));
   }
   if (count > max) {
-    errors.push(`At most ${max} ${label} player(s) allowed (currently ${count}).`);
+    errors.push(msg(male ? 'rules.maxMale' : 'rules.maxFemale', { max, count }));
   }
   return errors;
 }

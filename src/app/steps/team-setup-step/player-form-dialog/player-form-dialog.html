@@ -1,10 +1,19 @@
 @if (open()) {
   <div class="dialog-backdrop" (click)="cancel()">
     <div class="dialog" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
-      <h3>{{ editingPlayer() ? 'Edit player' : 'New ' + gender() + ' player' }}</h3>
+      <h3>
+        {{
+          (editingPlayer()
+            ? 'form.editTitle'
+            : gender() === 'male'
+              ? 'form.newMaleTitle'
+              : 'form.newFemaleTitle'
+          ) | t
+        }}
+      </h3>
 
       <div class="field">
-        <label for="playerName">Player name</label>
+        <label for="playerName">{{ 'form.name' | t }}</label>
         <input
           id="playerName"
           type="text"
@@ -15,9 +24,11 @@
       </div>
 
       <div class="field">
-        <label for="singleRanking">Single ranking</label>
+        <label for="singleRanking">{{ 'form.single' | t }}</label>
         <select id="singleRanking" (change)="singleRanking.set(+$any($event.target).value)">
-          <option value="" disabled [selected]="singleRanking() == null">-- select --</option>
+          <option value="" disabled [selected]="singleRanking() == null">
+            {{ 'common.selectOption' | t }}
+          </option>
           @for (r of rankingOptions; track r) {
             <option [value]="r" [selected]="r === singleRanking()">{{ r }}</option>
           }
@@ -25,9 +36,11 @@
       </div>
 
       <div class="field">
-        <label for="doubleRanking">Double ranking</label>
+        <label for="doubleRanking">{{ 'form.double' | t }}</label>
         <select id="doubleRanking" (change)="doubleRanking.set(+$any($event.target).value)">
-          <option value="" disabled [selected]="doubleRanking() == null">-- select --</option>
+          <option value="" disabled [selected]="doubleRanking() == null">
+            {{ 'common.selectOption' | t }}
+          </option>
           @for (r of rankingOptions; track r) {
             <option [value]="r" [selected]="r === doubleRanking()">{{ r }}</option>
           }
@@ -36,9 +49,11 @@
 
       @if (needsMixedRanking) {
         <div class="field">
-          <label for="mixedRanking">Mixed ranking</label>
+          <label for="mixedRanking">{{ 'form.mixed' | t }}</label>
           <select id="mixedRanking" (change)="mixedRanking.set(+$any($event.target).value)">
-            <option value="" disabled [selected]="mixedRanking() == null">-- select --</option>
+            <option value="" disabled [selected]="mixedRanking() == null">
+              {{ 'common.selectOption' | t }}
+            </option>
             @for (r of rankingOptions; track r) {
               <option [value]="r" [selected]="r === mixedRanking()">{{ r }}</option>
             }
@@ -47,12 +62,16 @@
       }
 
       @if (errorMessage()) {
-        <p class="error-text">{{ errorMessage() }}</p>
+        <p class="error-text">{{ errorMessage() | t }}</p>
       }
 
       <div class="dialog-actions">
-        <button type="button" class="btn btn-secondary" (click)="cancel()">Cancel</button>
-        <button type="button" class="btn btn-primary" (click)="save()">Save</button>
+        <button type="button" class="btn btn-secondary" (click)="cancel()">
+          {{ 'common.cancel' | t }}
+        </button>
+        <button type="button" class="btn btn-primary" (click)="save()">
+          {{ 'common.save' | t }}
+        </button>
       </div>
     </div>
   </div>
@@ -60,15 +79,11 @@
 
 <app-confirm-dialog
   [open]="overwriteConfirmOpen()"
-  title="Overwrite stored player?"
+  [title]="'form.overwriteTitle' | t"
   [message]="
-    'A ' +
-    gender() +
-    ' player named \'' +
-    nameValue() +
-    '\' already exists in storage. Overwrite it?'
+    (gender() === 'male' ? 'form.overwriteMale' : 'form.overwriteFemale') | t: { name: nameValue() }
   "
-  confirmLabel="Overwrite"
+  [confirmLabel]="'form.overwrite' | t"
   (confirmed)="confirmOverwrite()"
   (cancelled)="cancelOverwrite()"
 />

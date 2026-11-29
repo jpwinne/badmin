@@ -70,8 +70,14 @@ describe('verifyMatchSetup (S6.1)', () => {
     ]);
     const result = verifyMatchSetup(home, away, 'men');
     expect(result.hasConflict).toBe(true);
-    expect(result.conflictDescriptions[0]).toContain('HD2 and HD3');
-    expect(result.fixExplanations[0]).toContain('Switched HD3 and HD4');
+    expect(result.conflictDescriptions[0]).toEqual({
+      key: 'verify.identical',
+      params: { first: 'HD2', second: 'HD3' },
+    });
+    expect(result.fixExplanations[0]).toEqual({
+      key: 'verify.switched',
+      params: { first: 'HD3', second: 'HD4' },
+    });
     expect(result.correctedAwayPairs).toEqual([
       pair('W', 'X'),
       pair('Y', 'Z'),
@@ -98,7 +104,10 @@ describe('verifyMatchSetup (S6.1)', () => {
     ]);
     const result = verifyMatchSetup(home, away, 'men');
     expect(result.hasConflict).toBe(true);
-    expect(result.fixExplanations[0]).toContain('Switched HD4 and HD1');
+    expect(result.fixExplanations[0]).toEqual({
+      key: 'verify.switched',
+      params: { first: 'HD4', second: 'HD1' },
+    });
     expect(result.correctedAwayPairs).toEqual([
       pair('Y', 'Z'),
       pair('Y', 'Z'),
@@ -171,6 +180,6 @@ describe('verifyMatchSetup (S6.1)', () => {
     const result = verifyMatchSetup(home, away, 'women');
     expect(result.hasConflict).toBe(true);
     expect(result.category).toBe('womenDoubles');
-    expect(result.conflictDescriptions[0]).toContain('DD2 and DD3');
+    expect(result.conflictDescriptions[0].params).toEqual({ first: 'DD2', second: 'DD3' });
   });
 });

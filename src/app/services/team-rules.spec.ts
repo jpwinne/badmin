@@ -25,6 +25,13 @@ describe('validateTeamRoster (S1 / S2.7)', () => {
     expect(validateTeamRoster('women', players(3, 'female'))).toEqual([]);
   });
 
+  it('returns language-neutral messages (translated only in the view)', () => {
+    expect(validateTeamRoster('men', players(2, 'male'))).toEqual([
+      { key: 'rules.minTotal', params: { min: 3 } },
+      { key: 'rules.minMale', params: { min: 3, count: 2 } },
+    ]);
+  });
+
   it('rejects more than 8 players of a gender', () => {
     expect(validateTeamRoster('men', players(9, 'male')).length).toBeGreaterThan(0);
   });

@@ -5,11 +5,11 @@
       <span class="slot-label"
         >{{ slotLabel($index) }}
         @if (isOptional($index)) {
-          <em> (optional)</em>
+          <em> {{ 'common.optional' | t }}</em>
         }
       </span>
       <select (change)="setPlayer($index, $any($event.target).value)">
-        <option value="" [selected]="!slot">-- player --</option>
+        <option value="" [selected]="!slot">{{ 'common.playerOption' | t }}</option>
         @for (p of getNonSelectedInOtherSlotPlayers(slot); track p.id) {
           <option [value]="p.id" [selected]="p.id === slot">
             {{ p.name }} ({{ p.singleRanking }})
@@ -22,8 +22,8 @@
 
 @if (errors().length) {
   <div class="validation-box">
-    @for (err of errors(); track err) {
-      <p class="error-text">{{ err }}</p>
+    @for (err of errors(); track $index) {
+      <p class="error-text">{{ err | t }}</p>
     }
   </div>
 }

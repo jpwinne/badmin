@@ -1,5 +1,5 @@
 <div class="card">
-  <h2>S1. Select competition type</h2>
+  <h2>{{ 's1.title' | t }}</h2>
 
   <div class="type-options">
     <label class="type-option" [class.selected]="competitionType() === 'men'">
@@ -10,7 +10,7 @@
         (change)="select('men')"
       />
       <app-gender-icon kind="male" />
-      <span>Men</span>
+      <span>{{ 's1.men' | t }}</span>
     </label>
 
     <label class="type-option" [class.selected]="competitionType() === 'women'">
@@ -21,7 +21,7 @@
         (change)="select('women')"
       />
       <app-gender-icon kind="female" />
-      <span>Women</span>
+      <span>{{ 's1.women' | t }}</span>
     </label>
 
     <label class="type-option" [class.selected]="competitionType() === 'mixed'">
@@ -32,7 +32,7 @@
         (change)="select('mixed')"
       />
       <app-gender-icon kind="mixed" />
-      <span>Mixed</span>
+      <span>{{ 's1.mixed' | t }}</span>
     </label>
   </div>
 
@@ -44,16 +44,16 @@
       [disabled]="!competitionType()"
       (click)="continue()"
     >
-      Continue
+      {{ 's1.continue' | t }}
     </button>
   </div>
 </div>
 
 <app-confirm-dialog
   [open]="confirmChangeOpen()"
-  title="Change competition type?"
-  message="Changing the competition type will clear both teams' players and match setups. Continue?"
-  confirmLabel="Yes, change"
+  [title]="'s1.changeTitle' | t"
+  [message]="'s1.changeMessage' | t"
+  [confirmLabel]="'s1.changeConfirm' | t"
   (confirmed)="confirmChange()"
   (cancelled)="cancelChange()"
 />

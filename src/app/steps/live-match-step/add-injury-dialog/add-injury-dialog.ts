@@ -1,10 +1,11 @@
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { TranslatePipe } from '../../../i18n/translate.pipe';
 import { TeamSide } from '../../../models/match-state.model';
 import { MatchStateService } from '../../../services/match-state.service';
 
 /** S8.3.1: popup to record a new player injury (home/away, then a non-injured player of that team). */
 @Component({
-  imports: [],
+  imports: [TranslatePipe],
   selector: 'app-add-injury-dialog',
   styleUrl: './add-injury-dialog.css',
   templateUrl: './add-injury-dialog.html',

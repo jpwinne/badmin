@@ -1,12 +1,15 @@
 import { Component, computed, effect, input, output } from '@angular/core';
 import { DoublePair } from '../../../models/match-state.model';
 import { TeamPlayer } from '../../../models/player.model';
+import { Message, msg } from '../../../i18n/message';
+import { TranslatePipe } from '../../../i18n/translate.pipe';
 import {
   doubleRankingKey,
   isPairFilled,
   mandatorySlotCount,
   validateAscendingOrder,
   validateContiguousFill,
+  sortByRankThenName,
   validateUsageLimit,
 } from '../../../services/ranking-rules';
 
@@ -16,7 +19,7 @@ import {
  * reused with a single slot (HD / DD).
  */
 @Component({
-  imports: [],
+  imports: [TranslatePipe],
   selector: 'app-doubles-assignment',
   styleUrl: './doubles-assignment.css',
   templateUrl: './doubles-assignment.html',
@@ -24,6 +27,9 @@ import {
 export class DoublesAssignment {
   readonly players = input.required<TeamPlayer[]>();
   readonly pairs = input.required<DoublePair[]>();
+
+  /** Dropdown order: best double ranking first, then name (case insensitive). */
+  readonly sortedPlayers = computed(() => sortByRankThenName(this.players(), 'doubleRanking'));
   readonly labelPrefix = input.required<string>();
   readonly pairChange = output<{ index: number; pair: DoublePair }>();
   readonly validityChange = output<boolean>();
@@ -92,13 +98,13 @@ export class DoublesAssignment {
     return true;
   }
 
-  private duplicateErrors(): string[] {
+  private duplicateErrors(): Message[] {
     return this.pairs()
       .map((pair, i) =>
         pair.player1Id && pair.player1Id === pair.player2Id ? this.slotLabel(i) : null,
       )
       .filter((label): label is string => !!label)
-      .map((label) => `${label}: the two players must be different.`);
+      .map((label) => msg('rules.samePlayers', { label }));
   }
 
   private flattenIds(): (string | null)[] {

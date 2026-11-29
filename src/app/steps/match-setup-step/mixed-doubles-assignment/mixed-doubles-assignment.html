@@ -4,12 +4,12 @@
       <span class="slot-label"
         >{{ slotLabel($index) }}
         @if (isOptional($index)) {
-          <em> (optional)</em>
+          <em> {{ 'common.optional' | t }}</em>
         }
       </span>
       <select (change)="setMale($index, $any($event.target).value)">
-        <option value="" [selected]="!pair.maleId">-- male --</option>
-        @for (p of males(); track p.id) {
+        <option value="" [selected]="!pair.maleId">{{ 'common.maleOption' | t }}</option>
+        @for (p of sortedMales(); track p.id) {
           <option [value]="p.id" [selected]="p.id === pair.maleId">
             {{ p.name }} ({{ p.mixedRanking }})
           </option>
@@ -17,8 +17,8 @@
       </select>
       <span class="vs">&amp;</span>
       <select (change)="setFemale($index, $any($event.target).value)">
-        <option value="" [selected]="!pair.femaleId">-- female --</option>
-        @for (p of females(); track p.id) {
+        <option value="" [selected]="!pair.femaleId">{{ 'common.femaleOption' | t }}</option>
+        @for (p of sortedFemales(); track p.id) {
           <option [value]="p.id" [selected]="p.id === pair.femaleId">
             {{ p.name }} ({{ p.mixedRanking }})
           </option>
@@ -30,8 +30,8 @@
 
 @if (errors().length) {
   <div class="validation-box">
-    @for (err of errors(); track err) {
-      <p class="error-text">{{ err }}</p>
+    @for (err of errors(); track $index) {
+      <p class="error-text">{{ err | t }}</p>
     }
   </div>
 }

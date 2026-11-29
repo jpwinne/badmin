@@ -1,11 +1,12 @@
 import { Component, computed, inject } from '@angular/core';
+import { TeamNamePipe, TranslatePipe } from '../../i18n/translate.pipe';
 import { MatchStateService } from '../../services/match-state.service';
 import { buildMatchRows } from '../../services/match-rows';
 import { verifyMatchSetup } from '../../services/match-verification';
 
 /** S6: read-only overview of all 8 labelled matches, combining both teams' setups. */
 @Component({
-  imports: [],
+  imports: [TranslatePipe, TeamNamePipe],
   selector: 'app-matches-overview',
   styleUrl: './matches-overview.css',
   templateUrl: './matches-overview.html',

@@ -1,9 +1,11 @@
 <div class="card">
   <!-- S3 (home team match setup) and S5 (away team match setup) -->
-  <h2>{{ stepLabel() }}. {{ side() === 'home' ? 'Home' : 'Away' }} team match setup</h2>
+  <h2>
+    {{ (side() === 'home' ? 'setup.titleHome' : 'setup.titleAway') | t: { step: stepLabel() } }}
+  </h2>
 
   @if (showMen()) {
-    <h3>Men doubles (HD)</h3>
+    <h3>{{ 'setup.menDoubles' | t }}</h3>
     <app-doubles-assignment
       [players]="malePlayers()"
       [pairs]="team().setup.menDoubles"
@@ -13,7 +15,7 @@
       (fixableChange)="onFixable('menDoubles', $event)"
     />
 
-    <h3>Men singles (HE)</h3>
+    <h3>{{ 'setup.menSingles' | t }}</h3>
     <app-singles-assignment
       [players]="malePlayers()"
       [slots]="team().setup.menSingles"
@@ -25,7 +27,7 @@
   }
 
   @if (showWomen()) {
-    <h3>Women doubles (DD)</h3>
+    <h3>{{ 'setup.womenDoubles' | t }}</h3>
     <app-doubles-assignment
       [players]="femalePlayers()"
       [pairs]="team().setup.womenDoubles"
@@ -35,7 +37,7 @@
       (fixableChange)="onFixable('womenDoubles', $event)"
     />
 
-    <h3>Women singles (DE)</h3>
+    <h3>{{ 'setup.womenSingles' | t }}</h3>
     <app-singles-assignment
       [players]="femalePlayers()"
       [slots]="team().setup.womenSingles"
@@ -47,7 +49,7 @@
   }
 
   @if (showMixed()) {
-    <h3>Men double (HD)</h3>
+    <h3>{{ 'setup.mixedMenDouble' | t }}</h3>
     <app-doubles-assignment
       [players]="malePlayers()"
       [pairs]="mixedMenDoubles()"
@@ -57,7 +59,7 @@
       (fixableChange)="onFixable('menDoubles', $event)"
     />
 
-    <h3>Women double (DD)</h3>
+    <h3>{{ 'setup.mixedWomenDouble' | t }}</h3>
     <app-doubles-assignment
       [players]="femalePlayers()"
       [pairs]="mixedWomenDoubles()"
@@ -67,7 +69,7 @@
       (fixableChange)="onFixable('womenDoubles', $event)"
     />
 
-    <h3>Men singles (HE)</h3>
+    <h3>{{ 'setup.menSingles' | t }}</h3>
     <app-singles-assignment
       [players]="malePlayers()"
       [slots]="mixedMenSingles()"
@@ -77,7 +79,7 @@
       (fixableChange)="onFixable('menSingles', $event)"
     />
 
-    <h3>Women singles (DE)</h3>
+    <h3>{{ 'setup.womenSingles' | t }}</h3>
     <app-singles-assignment
       [players]="femalePlayers()"
       [slots]="mixedWomenSingles()"
@@ -87,7 +89,7 @@
       (fixableChange)="onFixable('womenSingles', $event)"
     />
 
-    <h3>Mixed doubles (MD)</h3>
+    <h3>{{ 'setup.mixedDoubles' | t }}</h3>
     <app-mixed-doubles-assignment
       [males]="malePlayers()"
       [females]="femalePlayers()"
@@ -99,12 +101,16 @@
   }
 
   <div class="step-actions">
-    <button type="button" class="btn btn-secondary" (click)="back()">Back</button>
+    <button type="button" class="btn btn-secondary" (click)="back()">
+      {{ 'common.back' | t }}
+    </button>
     @if (canFixOrder()) {
-      <button type="button" class="btn btn-fix-order" (click)="fixOrder()">⚠ Fix order</button>
+      <button type="button" class="btn btn-fix-order" (click)="fixOrder()">
+        {{ 'setup.fixOrder' | t }}
+      </button>
     }
     <button type="button" class="btn btn-primary" [disabled]="!canComplete()" (click)="complete()">
-      Complete team setup
+      {{ 'setup.complete' | t }}
     </button>
   </div>
 </div>

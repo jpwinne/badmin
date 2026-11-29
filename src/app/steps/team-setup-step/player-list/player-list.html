@@ -6,10 +6,20 @@
         <li class="player-item">
           <span class="player-label">{{ label(player) }}</span>
           <span class="player-actions">
-            <button type="button" class="btn-icon" title="Edit" (click)="edit.emit(player.id)">
+            <button
+              type="button"
+              class="btn-icon"
+              [title]="'common.edit' | t"
+              (click)="edit.emit(player.id)"
+            >
               &#9998;
             </button>
-            <button type="button" class="btn-icon" title="Remove" (click)="remove.emit(player.id)">
+            <button
+              type="button"
+              class="btn-icon"
+              [title]="'common.remove' | t"
+              (click)="remove.emit(player.id)"
+            >
               &#128465;
             </button>
           </span>

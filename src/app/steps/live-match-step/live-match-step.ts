@@ -1,4 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { Message, msg, TranslationKey } from '../../i18n/message';
+import { TeamNamePipe, TranslatePipe } from '../../i18n/translate.pipe';
 import {
   CoupleCategory,
   LiveAction,
@@ -21,6 +23,7 @@ import {
   rankingField,
   rearrangeableCategories,
   sidesBlockingPlay,
+  unplayedEarlierMatches,
   unplayedMatchesOf,
 } from '../../services/live-match';
 import { applyAction } from '../../services/live-replay';
@@ -28,6 +31,7 @@ import { MatchStateService } from '../../services/match-state.service';
 import { proposePlayOrderShortMsg } from '../../services/play-order';
 import { AddInjuryDialog } from './add-injury-dialog/add-injury-dialog';
 import { JoinCoupleDialog, JoinCoupleOption } from './join-couple-dialog/join-couple-dialog';
+import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
 
 const SIDES: TeamSide[] = ['home', 'away'];
 
@@ -68,7 +72,7 @@ export interface LogRow {
   /** Set for a 'play' action: the match as it was played. */
   match: MatchView | null;
   /** Set for every other action: a one line description. */
-  text: string | null;
+  text: Message | null;
   canUndo: boolean;
 }
 
@@ -79,24 +83,27 @@ export interface LogRow {
 export interface RearrangeWarning {
   side: TeamSide;
   category: MatchCategory;
-  text: string;
-  buttonText: string;
+  text: Message;
+  buttonText: TranslationKey;
 }
 
-function sideWord(side: TeamSide): string {
-  return side === 'home' ? 'Home team' : 'Away team';
+function sideWord(side: TeamSide): Message {
+  return msg(side === 'home' ? 'side.home' : 'side.away');
+}
+
+function sideWordLower(side: TeamSide): Message {
+  return msg(side === 'home' ? 'side.homeLower' : 'side.awayLower');
+}
+
+function kindWord(category: MatchCategory): Message {
+  const kind = gameKindOf(category);
+  return msg(kind === 'single' ? 'kind.singles' : kind === 'mixed' ? 'kind.mixed' : 'kind.doubles');
 }
 
 /** One remaining (unplayed) match row with what is shown around it. */
 export interface RemainingRow extends MatchView {
   /** Rearrange warnings for this category, shown above its first remaining match. */
   warnings: RearrangeWarning[];
-  /** Error after trying to play while the category still has to be rearranged. */
-  playError: string | null;
-}
-
-function slotKey(ref: MatchSlotRef): string {
-  return `${ref.category}:${ref.index}`;
 }
 
 /**
@@ -104,7 +111,7 @@ function slotKey(ref: MatchSlotRef): string {
  * replayed live snapshot (start matches + action log) of the MatchStateService.
  */
 @Component({
-  imports: [AddInjuryDialog, JoinCoupleDialog],
+  imports: [AddInjuryDialog, JoinCoupleDialog, ConfirmDialog, TranslatePipe, TeamNamePipe],
   selector: 'app-live-match-step',
   styleUrl: './live-match-step.css',
   templateUrl: './live-match-step.html',
@@ -131,16 +138,21 @@ export class LiveMatchStep {
   readonly logRows = computed(() => this.buildLogRows());
 
   /**
-   * S8.3.2.2 / S8.3.2.3: set when the user tries to play a match of a category
-   * that must be rearranged first; it disappears as soon as any action happens.
+   * S8.3.2.2 / S8.3.2.3: shown as a popup when the user tries to play a match
+   * of a category that must be rearranged first.
    */
-  private readonly playError = signal<{ key: string; text: string; actionCount: number } | null>(
-    null,
-  );
+  readonly playBlocked = signal<{
+    message: Message;
+    category: MatchCategory;
+    sides: TeamSide[];
+  } | null>(null);
 
   readonly remainingRows = computed(() => this.buildRemainingRows());
 
-  proposedPlayOrderMsg(): string {
+  /** S8.1: a match the user wants to play out of the usual order, waiting for confirmation. */
+  readonly outOfOrderPlay = signal<{ ref: MatchSlotRef; message: Message } | null>(null);
+
+  proposedPlayOrderMsg(): Message {
     return proposePlayOrderShortMsg(this.competitionType(), this.homeTeam(), this.awayTeam());
   }
 
@@ -160,20 +172,62 @@ export class LiveMatchStep {
     this.addInjuryOpen.set(false);
   }
 
-  /** S8.1: plays a match, unless its category must be rearranged first (S8.3.2.2 / S8.3.2.3). */
+  /**
+   * S8.1: plays a match. It is refused while its category must be rearranged
+   * (S8.3.2.2 / S8.3.2.3), and needs confirmation when it breaks the usual
+   * order (doubles, then singles, then mixed doubles).
+   */
   play(ref: MatchSlotRef): void {
     const blocking = sidesBlockingPlay(this.snapshot(), this.competitionType(), ref.category);
     if (blocking.length > 0) {
-      const teams = blocking.map((side) => sideWord(side).toLowerCase()).join(' and ');
-      this.playError.set({
-        key: slotKey(ref),
-        text: `First rearrange the remaining ${this.kindWord(ref.category)} of the ${teams} before playing ${labelFor(ref, this.competitionType())}.`,
-        actionCount: this.live().actions.length,
+      const params = { kind: kindWord(ref.category), label: labelFor(ref, this.competitionType()) };
+      this.playBlocked.set({
+        message:
+          blocking.length > 1
+            ? msg('live.playBlockedBoth', params)
+            : msg('live.playBlockedOne', { ...params, team: sideWordLower(blocking[0]) }),
+        category: ref.category,
+        sides: blocking,
       });
       return;
     }
-    this.playError.set(null);
+    const earlier = unplayedEarlierMatches(this.snapshot(), ref.category);
+    if (earlier.length > 0) {
+      this.outOfOrderPlay.set({ ref, message: this.outOfOrderMessage(ref, earlier) });
+      return;
+    }
     this.matchState.playMatch(ref.category, ref.index);
+  }
+
+  closePlayBlocked(): void {
+    this.playBlocked.set(null);
+  }
+
+  /** "Rearrange now" in the popup: rearranges the category for every side that blocks play. */
+  rearrangeBlocked(): void {
+    const blocked = this.playBlocked();
+    this.playBlocked.set(null);
+    blocked?.sides.forEach((side) => this.matchState.rearrange(side, blocked.category));
+  }
+
+  confirmOutOfOrderPlay(): void {
+    const pending = this.outOfOrderPlay();
+    this.outOfOrderPlay.set(null);
+    if (pending) {
+      this.matchState.playMatch(pending.ref.category, pending.ref.index);
+    }
+  }
+
+  cancelOutOfOrderPlay(): void {
+    this.outOfOrderPlay.set(null);
+  }
+
+  private outOfOrderMessage(ref: MatchSlotRef, earlier: LiveMatch[]): Message {
+    const type = this.competitionType();
+    return msg(type === 'mixed' ? 'live.orderMessageMixed' : 'live.orderMessage', {
+      labels: earlier.map((m) => labelFor(m, type)).join(', '),
+      label: labelFor(ref, type),
+    });
   }
 
   onReplacerChange(pos: PositionView, replacerId: string): void {
@@ -293,44 +347,50 @@ export class LiveMatchStep {
     });
   }
 
-  private describeAction(action: LiveAction, before: LiveSnapshot): string {
+  private describeAction(action: LiveAction, before: LiveSnapshot): Message {
     const type = this.competitionType();
     switch (action.type) {
       case 'play':
-        return `${labelFor(action, type)} could not be played`;
+        return msg('live.logNotPlayed', { label: labelFor(action, type) });
       case 'injury':
         return this.describeInjury(action.side, action.playerId);
       case 'replace': {
         const pos = findMatch(before.matches, action)?.[action.side][action.position];
-        const injured = this.playerText(action.side, action.category, pos?.injuredId ?? null);
-        const replacer = this.playerText(action.side, action.category, action.replacerId);
-        const what = action.replacerId ? `replaced by ${replacer}` : 'no replacer';
-        return `${sideWord(action.side)} ${labelFor(action, type)}: ${injured} ${what}`;
+        const params = {
+          side: sideWord(action.side),
+          label: labelFor(action, type),
+          injured: this.playerText(action.side, action.category, pos?.injuredId ?? null),
+          replacer: this.playerText(action.side, action.category, action.replacerId),
+        };
+        return msg(action.replacerId ? 'live.logReplaced' : 'live.logNoReplacer', params);
       }
       case 'rearrange':
-        return `${sideWord(action.side)}: rearranged remaining ${this.kindWord(action.category)}`;
+        return msg('live.logRearranged', {
+          side: sideWord(action.side),
+          kind: kindWord(action.category),
+        });
       case 'joinCouple': {
         const keep = labelFor({ category: action.category, index: action.keepIndex }, type);
         const merge = labelFor({ category: action.category, index: action.mergeIndex }, type);
-        return `${sideWord(action.side)}: joined couples ${keep} and ${merge} into ${keep}`;
+        return msg('live.logJoined', { side: sideWord(action.side), keep, merge });
       }
     }
   }
 
   /** S8.3.2.1: e.g. 'Injury home team male Koen (8/7)'. */
-  private describeInjury(side: TeamSide, playerId: string): string {
+  private describeInjury(side: TeamSide, playerId: string): Message {
     const player = this.roster(side).find((p) => p.id === playerId);
     const ranks = player
       ? [player.singleRanking, player.doubleRanking, player.mixedRanking]
           .filter((r) => r != null)
           .join('/')
       : '';
-    return `Injury ${sideWord(side).toLowerCase()} ${player?.gender ?? ''} ${player?.name ?? '?'} (${ranks})`;
-  }
-
-  private kindWord(category: MatchCategory): string {
-    const kind = gameKindOf(category);
-    return kind === 'single' ? 'singles' : kind === 'mixed' ? 'mixed doubles' : 'doubles';
+    return msg('live.logInjury', {
+      side: sideWordLower(side),
+      gender: msg(player?.gender === 'female' ? 'gender.female' : 'gender.male'),
+      name: player?.name ?? '?',
+      ranks,
+    });
   }
 
   // ----- rearrange warnings & join couple ----------------------------------
@@ -343,8 +403,6 @@ export class LiveMatchStep {
   private buildRemainingRows(): RemainingRow[] {
     const snapshot = this.snapshot();
     const warnings = this.buildRearrangeWarnings(snapshot);
-    const error = this.playError();
-    const errorKey = error?.actionCount === this.live().actions.length ? error.key : null;
     const seen = new Set<MatchCategory>();
     return snapshot.matches
       .filter((m) => !m.played)
@@ -354,7 +412,6 @@ export class LiveMatchStep {
         return {
           ...this.buildMatchView(m, snapshot, true),
           warnings: first ? warnings.filter((w) => w.category === m.category) : [],
-          playError: errorKey === slotKey(m) ? error!.text : null,
         };
       });
   }
@@ -370,13 +427,13 @@ export class LiveMatchStep {
         warnings.push({
           side,
           category,
-          text: `${sideWord(side)}: remaining ${this.kindWord(category)} order needs rearranging.`,
+          text: msg('live.warnRearrange', { side: sideWord(side), kind: kindWord(category) }),
           buttonText:
             kind === 'single'
-              ? 'Rearrange singles'
+              ? 'live.btnRearrangeSingles'
               : kind === 'mixed'
-                ? 'Arrange'
-                : 'Arrange doubles',
+                ? 'live.btnArrangeMixed'
+                : 'live.btnArrangeDoubles',
         });
       }),
     );

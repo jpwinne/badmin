@@ -1,13 +1,16 @@
 <div class="card">
-  <h2>S6. Matches</h2>
-  <p class="hint-text">{{ homeTeam().name }} vs {{ awayTeam().name }}</p>
+  <h2>{{ 'overview.title' | t }}</h2>
+  <p class="hint-text">
+    {{ homeTeam().name | teamName: 'home' }} {{ 'common.vs' | t }}
+    {{ awayTeam().name | teamName: 'away' }}
+  </p>
 
   <ul class="match-list">
     @for (row of rows(); track row.label) {
       <li class="match-row">
         <span class="match-label">{{ row.label }}</span>
         <span class="match-detail">{{ row.home }}</span>
-        <span class="vs-text">VS</span>
+        <span class="vs-text">{{ 'common.vs' | t }}</span>
         <span class="match-detail">{{ row.away }}</span>
       </li>
     }
@@ -15,20 +18,24 @@
 
   @if (verification().hasConflict) {
     <div class="validation-box">
-      @for (msg of verification().conflictDescriptions; track msg) {
-        <p class="error-text">{{ msg }}</p>
+      @for (msg of verification().conflictDescriptions; track $index) {
+        <p class="error-text">{{ msg | t }}</p>
       }
     </div>
   }
 
   <div class="step-actions">
-    <button type="button" class="btn btn-secondary" (click)="back()">Back</button>
+    <button type="button" class="btn btn-secondary" (click)="back()">
+      {{ 'common.back' | t }}
+    </button>
     @if (verification().hasConflict) {
       <button type="button" class="btn btn-primary" (click)="fixIdenticalMatches()">
-        Fix identical matches
+        {{ 'overview.fix' | t }}
       </button>
     } @else {
-      <button type="button" class="btn btn-primary" (click)="startMatch()">Propose Order</button>
+      <button type="button" class="btn btn-primary" (click)="startMatch()">
+        {{ 'overview.proposeOrder' | t }}
+      </button>
     }
   </div>
 </div>

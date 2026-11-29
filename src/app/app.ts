@@ -1,5 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { MatchStateService } from './services/match-state.service';
+import { I18nService, Language, LANGUAGES } from './i18n/i18n.service';
+import { TranslatePipe } from './i18n/translate.pipe';
 import { ConfirmDialog } from './shared/confirm-dialog/confirm-dialog';
 import { CompetitionTypeStep } from './steps/competition-type-step/competition-type-step';
 import { LiveMatchStep } from './steps/live-match-step/live-match-step';
@@ -23,6 +25,7 @@ import { TeamSetupStep } from './steps/team-setup-step/team-setup-step';
     PlayOrderStep,
     LiveMatchStep,
     ConfirmDialog,
+    TranslatePipe,
   ],
   selector: 'app-root',
   styleUrl: './app.css',
@@ -30,6 +33,11 @@ import { TeamSetupStep } from './steps/team-setup-step/team-setup-step';
 })
 export class App {
   private readonly matchState = inject(MatchStateService);
+  private readonly i18n = inject(I18nService);
+
+  /** Language switch in the header, so it is available on every page. */
+  readonly languages = LANGUAGES;
+  readonly language = this.i18n.language;
 
   readonly step = this.matchState.step;
   readonly resetConfirmOpen = signal(false);
@@ -37,6 +45,10 @@ export class App {
   readonly actionCount = computed(() => this.matchState.live().actions.length);
   readonly setupChangePending = this.matchState.setupChangePending;
   readonly setupRevision = this.matchState.setupRevision;
+
+  setLanguage(language: Language): void {
+    this.i18n.setLanguage(language);
+  }
 
   backToMatch(): void {
     this.matchState.goToStep(9);

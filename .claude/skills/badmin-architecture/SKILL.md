@@ -34,6 +34,7 @@ rearranged.
 - All state lives in `localStorage`. Never add a backend, HTTP calls or NgRx.
 - Put pure logic in `src/app/services/*.ts` as exported functions, with a `*.spec.ts` next to it.
   Components only build view models.
+- **No hard-coded UI text.** Every visible text comes from a translation key (see Translations).
 
 ## Wizard flow
 
@@ -60,13 +61,15 @@ Shared UI: `src/app/shared/confirm-dialog` (generic "are you sure?") and `shared
 | `models/match-state.model.ts` | the whole persisted state + the live (S8) types |
 | `services/match-state.service.ts` | **the only state holder** (`MatchStateService`, signals + localStorage) |
 | `services/live-replay.ts` | S8 pure reducer: `buildStartMatches`, `replayLive`, `applyAction` |
-| `services/live-match.ts` | S8 pure helpers: labels, slots, `needsRearrange`, `sidesBlockingPlay`, `computeReplacerOptions`, `sortByRankThenName` |
-| `services/ranking-rules.ts` | rank keys (`doubleRankingKey`, …), order validation, `fix*Order` (S3.4) |
+| `services/live-match.ts` | S8 pure helpers: labels, slots, `needsRearrange`, `sidesBlockingPlay`, `unplayedEarlierMatches`, `computeReplacerOptions` |
+| `services/ranking-rules.ts` | rank keys (`doubleRankingKey`, …), order validation, `fix*Order` (S3.4), `sortByRankThenName` (order of **every** player dropdown: S3 setup and S8 replacers) |
 | `services/team-rules.ts` | roster size rules per competition type (S1/S2) |
 | `services/match-verification.ts` | S6.1 identical doubles detection/fix, `correctedAwaySetup` |
 | `services/match-rows.ts` | S6 read-only row texts |
 | `services/play-order.ts` | S7 play order proposal (two courts, no player clashes) |
 | `services/player-storage.service.ts` | player library in localStorage, keys `male-<name>` / `female-<name>` |
+| `i18n/en.json`, `i18n/nl.json` | **all UI texts**, one flat key→text file per language |
+| `i18n/i18n.service.ts`, `i18n/translate.pipe.ts`, `i18n/message.ts` | translation service, `t` / `teamName` pipes, `Message` type |
 
 ## Data model
 
@@ -137,8 +140,13 @@ LiveSnapshot (derived, never stored) { matches, injuries, playedOrder, joinedCat
   Only `rearrangeableCategories(type)` can get a warning; the single-slot HD and DD of a mixed
   competition never do. The warning is shown just above the **first remaining match of its
   category** (`buildRemainingRows` in `live-match-step.ts`). While a warning is open,
-  `sidesBlockingPlay` blocks playing any match of that category, and an inline error is shown
-  under the row until the next action.
+  `sidesBlockingPlay` blocks playing any match of that category. Pressing ▶ then opens a popup
+  (`playBlocked`) with Cancel and "Rearrange now". "Rearrange now" rearranges that category for each
+  blocking side, but does not play the match.
+- Usual play order: doubles, then singles, then (mixed) mixed doubles. `playPhaseOf` and
+  `unplayedEarlierMatches` in `live-match.ts` detect a match played out of that order. This is only
+  a **warning**: `play()` in `live-match-step.ts` shows a confirm popup ("Play anyway"). The
+  rearrange block is checked first and is a hard block.
 - Replacer dropdown: `computeReplacerOptions` in `live-match.ts`. A candidate must have the same
   gender, an equal or worse rank, must not be injured, must not be the partner in that match,
   and must be under the max match count. The selected replacer is always kept in the list.
@@ -159,6 +167,28 @@ LiveSnapshot (derived, never stored) { matches, injuries, playedOrder, joinedCat
 - `startMatch()` rebuilds `start` and `rosters` only when there are no actions yet. Otherwise it
   just continues the match.
 
+### Translations (English default, Dutch)
+
+- Texts live in `src/app/i18n/en.json` (reference) and `nl.json`. They are flat keys grouped by
+  prefix: `common.*`, `side.*`, `kind.*`, `gender.*`, `app.*`, `s1.*`, `team.*`, `form.*`,
+  `load.*`, `setup.*`, `rules.*`, `verify.*`, `overview.*`, `corrected.*`, `order.*`,
+  `live.*`, `injury.*`, `join.*`. Placeholders look like `{name}`.
+- Templates: `{{ 'live.title' | t }}`, `{{ 'rules.gap' | t: { slot: 2 } }}`, `{{ message | t }}`.
+  Import `TranslatePipe` (and `TeamNamePipe` where team names are shown) in the component.
+  The pipes are impure, so a language switch re-renders everything.
+- **Services never return finished sentences.** They return `Message` objects,
+  `msg(key, params)` from `i18n/message.ts`. A parameter can itself be a `Message`
+  (e.g. `side: msg('side.home')`); `I18nService` translates it recursively.
+- **Adding a text:** add the key to **both** JSON files with the same placeholders. Then:
+  - `TranslationKey = keyof en.json`, so a missing `nl` key fails compilation.
+  - `strictTemplates` is on, so a mistyped key in a template fails `ng build`.
+  - `i18n.service.spec.ts` checks that `en` and `nl` have the same keys and placeholders.
+- **The state never depends on the language.** The chosen language is stored apart from
+  the match state, under localStorage key `badmin-language`. `resetAll()` does not touch it.
+  An empty team name means "default name": `teamName` shows "Home team" or "Thuisploeg".
+- Match labels (HD1, HE2, DD, MD1…) are codes and are never translated.
+- The language switch is a select in the header (`app.html`), visible on every page.
+
 ### Persistence
 
 - Everything is stored under localStorage key `badmin-match-state`, written by an `effect` in the
@@ -167,16 +197,20 @@ LiveSnapshot (derived, never stored) { matches, injuries, playedOrder, joinedCat
   `migrate()` currently does two things:
   - If `live` has no `start`/`actions` arrays (the old snapshot model), it restarts live play.
   - If `live` has them but no `rosters`, it freezes the current team rosters into `live`.
+  - Old English default team names ("Home team" / "Away team") become empty names.
 - `resetAll()` returns to the default state. Changing the competition type also clears the
   teams and `live`.
 
 ## Recipes for common changes
 
-- **S8 text or labels** (log lines, warnings, injury text): `live-match-step.ts`
+- **Change a text** (any screen): edit `src/app/i18n/en.json` **and** `nl.json`. To find the
+  key, grep the JSON for the current text. To find where it is used, grep `src/app` for the key.
+- **S8 log lines, warnings, injury text** (which message is built, with which parameters): `live-match-step.ts`
   (`describeAction`, `describeInjury`, `buildRearrangeWarnings`, `buildRemainingRows`, `play`, `playerText`) and
   `live-match-step.html`.
-- **Replacer eligibility or order**: `computeReplacerOptions` / `sortByRankThenName` in
-  `live-match.ts`, then `describe('computeReplacerOptions'…)` in `live-match.spec.ts`.
+- **Replacer eligibility**: `computeReplacerOptions` in `live-match.ts`. **Dropdown order**
+  (setup and replacers): `sortByRankThenName` in `ranking-rules.ts`. Replacer tests are in
+  `describe('computeReplacerOptions'…)` in `live-match.spec.ts`.
 - **When a rearrange is required**: `needsRearrange` / `isCoupleFullyChanged` in `live-match.ts`.
 - **What a rearrange or join does**: `applyRearrange` / `applyJoinCouple` in `live-replay.ts`.
 - **New live action type**, in this order:

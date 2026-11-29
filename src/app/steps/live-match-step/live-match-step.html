@@ -1,13 +1,18 @@
 <div class="card">
-  <h2>S8. Play the matches</h2>
+  <h2>{{ 'live.title' | t }}</h2>
   <p class="hint-text">
-    {{ homeTeam().name }} vs {{ awayTeam().name }} - {{ proposedPlayOrderMsg() }}
+    {{ homeTeam().name | teamName: 'home' }} {{ 'common.vs' | t }}
+    {{ awayTeam().name | teamName: 'away' }} - {{ proposedPlayOrderMsg() | t }}
   </p>
 
   <div class="top-actions">
-    <button type="button" class="btn btn-secondary" (click)="openAddInjury()">Add injury</button>
+    <button type="button" class="btn btn-secondary" (click)="openAddInjury()">
+      {{ 'live.addInjury' | t }}
+    </button>
     @if (live().actions.length > 0) {
-      <button type="button" class="btn btn-fix-order" (click)="undo()">Undo last action</button>
+      <button type="button" class="btn btn-fix-order" (click)="undo()">
+        {{ 'live.undoLast' | t }}
+      </button>
     }
   </div>
 
@@ -19,7 +24,7 @@
           <span class="match-label">{{ match.label }}</span>
           @for (s of match.sides; track s.side) {
             @if (!$first) {
-              <span class="vs-text">VS</span>
+              <span class="vs-text">{{ 'common.vs' | t }}</span>
             }
             <span class="match-detail">
               @for (pos of s.positions; track pos.position) {
@@ -41,7 +46,7 @@
               type="button"
               class="btn btn-secondary play-icon played"
               (click)="undo()"
-              title="Undo"
+              [title]="'common.undo' | t"
             >
               ↺
             </button>
@@ -49,7 +54,7 @@
         </li>
       } @else {
         <li class="injury-entry">
-          <span>{{ row.text }}</span>
+          <span>{{ row.text | t }}</span>
           @if (row.canUndo) {
             <button type="button" class="btn btn-secondary play-icon played" (click)="undo()">
               ↺
@@ -65,9 +70,9 @@
       <!-- S8.3.2.2 / S8.3.2.3: rearrange warnings sit above the first remaining match of their category -->
       @for (w of row.warnings; track w.side) {
         <li class="rearrange-warning">
-          <span class="error-text">{{ w.text }}</span>
+          <span class="error-text">{{ w.text | t }}</span>
           <button type="button" class="btn btn-fix-order btn-inline" (click)="rearrange(w)">
-            {{ w.buttonText }}
+            {{ w.buttonText | t }}
           </button>
         </li>
       }
@@ -75,7 +80,7 @@
         <span class="match-label">{{ row.label }}</span>
         @for (s of row.sides; track s.side) {
           @if (!$first) {
-            <span class="vs-text">VS</span>
+            <span class="vs-text">{{ 'common.vs' | t }}</span>
           }
           <span class="match-detail">
             @for (pos of s.positions; track pos.position) {
@@ -88,7 +93,7 @@
               @if (pos.injuredText) {
                 <span class="position injured">{{ pos.injuredText }}</span>
                 <select (change)="onReplacerChange(pos, $any($event.target).value)">
-                  <option value="" [selected]="!pos.playerId">no replacer</option>
+                  <option value="" [selected]="!pos.playerId">{{ 'live.noReplacer' | t }}</option>
                   @for (opt of pos.replacerOptions; track opt.id) {
                     <option [value]="opt.id" [selected]="opt.id === pos.playerId">
                       {{ opt.label }}
@@ -109,23 +114,27 @@
                 class="btn btn-secondary btn-inline"
                 (click)="openJoinCouple(row, s.side)"
               >
-                Join couple ({{ s.side }})
+                {{ (s.side === 'home' ? 'live.joinCoupleHome' : 'live.joinCoupleAway') | t }}
               </button>
             }
           }
-          <button type="button" class="btn btn-secondary" (click)="play(row.ref)" title="Play">
+          <button
+            type="button"
+            class="btn btn-secondary"
+            (click)="play(row.ref)"
+            [title]="'common.play' | t"
+          >
             ▶
           </button>
         </span>
       </li>
-      @if (row.playError) {
-        <li class="play-error error-text">{{ row.playError }}</li>
-      }
     }
   </ul>
 
   <div class="step-actions">
-    <button type="button" class="btn btn-secondary" (click)="back()">Back</button>
+    <button type="button" class="btn btn-secondary" (click)="back()">
+      {{ 'common.back' | t }}
+    </button>
     <span></span>
   </div>
 </div>
@@ -143,3 +152,23 @@
     (closed)="closeJoinCouple()"
   />
 }
+
+<!-- S8.3.2.2 / S8.3.2.3: a match cannot be played before its category is rearranged -->
+<app-confirm-dialog
+  [open]="!!playBlocked()"
+  [title]="'live.playBlockedTitle' | t"
+  [message]="playBlocked()?.message | t"
+  [confirmLabel]="'live.rearrangeNow' | t"
+  (confirmed)="rearrangeBlocked()"
+  (cancelled)="closePlayBlocked()"
+/>
+
+<!-- S8.1: warning when a match is played before the matches that are usually played first -->
+<app-confirm-dialog
+  [open]="!!outOfOrderPlay()"
+  [title]="'live.orderTitle' | t"
+  [message]="outOfOrderPlay()?.message | t"
+  [confirmLabel]="'live.orderConfirm' | t"
+  (confirmed)="confirmOutOfOrderPlay()"
+  (cancelled)="cancelOutOfOrderPlay()"
+/>

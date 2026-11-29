@@ -1,11 +1,12 @@
 import { Component, computed, inject } from '@angular/core';
+import { TeamNamePipe, TranslatePipe } from '../../i18n/translate.pipe';
 import { MatchStateService } from '../../services/match-state.service';
 import { buildMatchRows } from '../../services/match-rows';
 import { verifyMatchSetup } from '../../services/match-verification';
 
 /** S6.2: shows the corrected match-up after 'Fix identical matches' was applied on S6. */
 @Component({
-  imports: [],
+  imports: [TranslatePipe, TeamNamePipe],
   selector: 'app-matches-corrected',
   styleUrl: './matches-corrected.css',
   templateUrl: './matches-corrected.html',

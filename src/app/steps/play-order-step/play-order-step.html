@@ -1,20 +1,27 @@
 <div class="card">
-  <h2>S7. Proposed play order</h2>
-  <p class="hint-text">{{ homeTeam().name }} vs {{ awayTeam().name }}</p>
+  <h2>{{ 'order.title' | t }}</h2>
+  <p class="hint-text">
+    {{ homeTeam().name | teamName: 'home' }} {{ 'common.vs' | t }}
+    {{ awayTeam().name | teamName: 'away' }}
+  </p>
 
   <ol class="match-list play-order-list">
     @for (row of rows(); track row.label) {
       <li class="match-row">
         <span class="match-label">{{ row.label }}</span>
         <span class="match-detail">{{ row.home }}</span>
-        <span class="vs-text">VS</span>
+        <span class="vs-text">{{ 'common.vs' | t }}</span>
         <span class="match-detail">{{ row.away }}</span>
       </li>
     }
   </ol>
 
   <div class="step-actions">
-    <button type="button" class="btn btn-secondary" (click)="back()">Back</button>
-    <button type="button" class="btn btn-primary" (click)="beginPlay()">Begin play</button>
+    <button type="button" class="btn btn-secondary" (click)="back()">
+      {{ 'common.back' | t }}
+    </button>
+    <button type="button" class="btn btn-primary" (click)="beginPlay()">
+      {{ 'order.begin' | t }}
+    </button>
   </div>
 </div>

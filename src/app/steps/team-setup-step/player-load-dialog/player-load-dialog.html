@@ -1,10 +1,12 @@
 @if (open()) {
   <div class="dialog-backdrop" (click)="cancel()">
     <div class="dialog" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
-      <h3>Load {{ gender() }} player(s)</h3>
+      <h3>{{ (gender() === 'male' ? 'load.titleMale' : 'load.titleFemale') | t }}</h3>
 
       @if (rows().length === 0) {
-        <p class="hint-text">No stored {{ gender() }} players available to add.</p>
+        <p class="hint-text">
+          {{ (gender() === 'male' ? 'load.noneMale' : 'load.noneFemale') | t }}
+        </p>
       }
 
       <ul class="player-rows">
@@ -18,20 +20,26 @@
             @if (row.selected && row.needsInput) {
               <div class="row-rankings">
                 <select (change)="setField(i, 'single', +$any($event.target).value)">
-                  <option value="" disabled [selected]="row.single == null">single</option>
+                  <option value="" disabled [selected]="row.single == null">
+                    {{ 'load.single' | t }}
+                  </option>
                   @for (r of rankingOptions; track r) {
                     <option [value]="r" [selected]="r === row.single">{{ r }}</option>
                   }
                 </select>
                 <select (change)="setField(i, 'double', +$any($event.target).value)">
-                  <option value="" disabled [selected]="row.double == null">double</option>
+                  <option value="" disabled [selected]="row.double == null">
+                    {{ 'load.double' | t }}
+                  </option>
                   @for (r of rankingOptions; track r) {
                     <option [value]="r" [selected]="r === row.double">{{ r }}</option>
                   }
                 </select>
                 @if (isMixed) {
                   <select (change)="setField(i, 'mixed', +$any($event.target).value)">
-                    <option value="" disabled [selected]="row.mixed == null">mixed</option>
+                    <option value="" disabled [selected]="row.mixed == null">
+                      {{ 'load.mixed' | t }}
+                    </option>
                     @for (r of rankingOptions; track r) {
                       <option [value]="r" [selected]="r === row.mixed">{{ r }}</option>
                     }
@@ -44,12 +52,16 @@
       </ul>
 
       @if (errorMessage()) {
-        <p class="error-text">{{ errorMessage() }}</p>
+        <p class="error-text">{{ errorMessage() | t }}</p>
       }
 
       <div class="dialog-actions">
-        <button type="button" class="btn btn-secondary" (click)="cancel()">Cancel</button>
-        <button type="button" class="btn btn-primary" (click)="add()">Add</button>
+        <button type="button" class="btn btn-secondary" (click)="cancel()">
+          {{ 'common.cancel' | t }}
+        </button>
+        <button type="button" class="btn btn-primary" (click)="add()">
+          {{ 'common.add' | t }}
+        </button>
       </div>
     </div>
   </div>

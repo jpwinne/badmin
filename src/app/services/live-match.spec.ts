@@ -7,8 +7,9 @@ import {
   isIncompleteCouple,
   maxMatchesFor,
   needsRearrange,
+  playPhaseOf,
   sidesBlockingPlay,
-  sortByRankThenName,
+  unplayedEarlierMatches,
 } from './live-match';
 import { LiveRosters } from '../models/match-state.model';
 import { buildStartMatches, replayLive } from './live-replay';
@@ -217,17 +218,6 @@ describe('maxMatchesFor (S8.3.2.1)', () => {
   });
 });
 
-describe('sortByRankThenName (S8.3.2.1)', () => {
-  it('orders by ranking first, then by name ignoring case', () => {
-    const players = [player('bram', 11, 11), player('Ann', 11, 11), player('zoe', 10, 10)];
-    expect(sortByRankThenName(players, 'doubleRanking').map((p) => p.name)).toEqual([
-      'zoe',
-      'Ann',
-      'bram',
-    ]);
-  });
-});
-
 describe('computeReplacerOptions (S8.3.2.1)', () => {
   function optionsFor(start: LiveMatch[], actions: LiveAction[], index: number, position: number) {
     const snapshot = replayLive(start, actions, ROSTERS);
@@ -263,5 +253,28 @@ describe('computeReplacerOptions (S8.3.2.1)', () => {
     const injureJoost: LiveAction = { type: 'injury', side: 'home', playerId: 'Joost' };
     // Ivan is the partner, Didier and Piet already play 2 doubles, Sylvio is ranked better.
     expect(optionsFor(start, [injureJoost], 1, 0)).toEqual(['Koen']);
+  });
+});
+
+describe('unplayedEarlierMatches (S8.1 usual play order)', () => {
+  it('lists the unplayed doubles when a single is about to be played', () => {
+    const s = replayLive(exampleStart(), [], ROSTERS);
+    expect(unplayedEarlierMatches(s, 'menSingles').map((m) => m.index)).toEqual([0, 1, 2, 3]);
+    expect(unplayedEarlierMatches(s, 'menDoubles')).toEqual([]);
+  });
+
+  it('is empty once all doubles are played', () => {
+    const playAll: LiveAction[] = [0, 1, 2, 3].map((index) => ({
+      type: 'play',
+      category: 'menDoubles',
+      index,
+    }));
+    const s = replayLive(exampleStart(), playAll, ROSTERS);
+    expect(unplayedEarlierMatches(s, 'menSingles')).toEqual([]);
+  });
+
+  it('puts the mixed doubles after the singles', () => {
+    expect(playPhaseOf('menDoubles')).toBeLessThan(playPhaseOf('womenSingles'));
+    expect(playPhaseOf('womenSingles')).toBeLessThan(playPhaseOf('mixedDoubles'));
   });
 });

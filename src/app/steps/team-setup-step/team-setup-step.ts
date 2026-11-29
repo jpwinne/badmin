@@ -1,4 +1,5 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
+import { TranslatePipe } from '../../i18n/translate.pipe';
 import { Gender, StoredPlayer, TeamPlayer } from '../../models/player.model';
 import { MatchStateService } from '../../services/match-state.service';
 import {
@@ -17,7 +18,14 @@ export type TeamSide = 'home' | 'away';
 
 /** S2 / S4: build up a team's name and player roster. */
 @Component({
-  imports: [TeamNameInput, PlayerFormDialog, PlayerLoadDialog, PlayerList, GenderIcon],
+  imports: [
+    TeamNameInput,
+    PlayerFormDialog,
+    PlayerLoadDialog,
+    PlayerList,
+    GenderIcon,
+    TranslatePipe,
+  ],
   selector: 'app-team-setup-step',
   styleUrl: './team-setup-step.css',
   templateUrl: './team-setup-step.html',

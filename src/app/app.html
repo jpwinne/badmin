@@ -1,18 +1,29 @@
 <header class="app-header">
   <h1>Badmin</h1>
-  <button type="button" class="btn btn-danger" (click)="openResetConfirm()">Reset all</button>
+  <div class="header-actions">
+    <!-- Language switch, available on every page -->
+    <select
+      class="language-select"
+      [attr.aria-label]="'app.language' | t"
+      (change)="setLanguage($any($event.target).value)"
+    >
+      @for (l of languages; track l.code) {
+        <option [value]="l.code" [selected]="l.code === language()">{{ l.name }}</option>
+      }
+    </select>
+    <button type="button" class="btn btn-danger" (click)="openResetConfirm()">
+      {{ 'app.resetAll' | t }}
+    </button>
+  </div>
 </header>
 
 <main class="main">
   @if (matchInPlay() && step() < 9) {
     <!-- Setup may be viewed during match play; changing it erases the match play. -->
     <div class="match-in-play-banner">
-      <span>
-        A match is being played ({{ actionCount() }} action(s) recorded). You can look at the setup,
-        but changing anything will erase the whole match play.
-      </span>
+      <span>{{ 'app.inPlayBanner' | t: { count: actionCount() } }}</span>
       <button type="button" class="btn btn-primary" (click)="backToMatch()">
-        Back to match
+        {{ 'app.backToMatch' | t }}
       </button>
     </div>
   }
@@ -53,19 +64,19 @@
 
 <app-confirm-dialog
   [open]="setupChangePending()"
-  title="Erase the match play?"
-  message="Changing the setup makes all recorded match play invalid: played matches, injuries, replacements and rearrangements will be erased. This cannot be undone."
-  confirmLabel="Change and erase"
-  cancelLabel="Keep match play"
+  [title]="'app.eraseTitle' | t"
+  [message]="'app.eraseMessage' | t"
+  [confirmLabel]="'app.eraseConfirm' | t"
+  [cancelLabel]="'app.eraseCancel' | t"
   (confirmed)="confirmSetupChange()"
   (cancelled)="cancelSetupChange()"
 />
 
 <app-confirm-dialog
   [open]="resetConfirmOpen()"
-  title="Reset everything?"
-  message="This will erase the complete match setup, including both teams and their match assignments. This cannot be undone."
-  confirmLabel="Reset all"
+  [title]="'app.resetTitle' | t"
+  [message]="'app.resetMessage' | t"
+  [confirmLabel]="'app.resetAll' | t"
   (confirmed)="confirmReset()"
   (cancelled)="cancelReset()"
 />

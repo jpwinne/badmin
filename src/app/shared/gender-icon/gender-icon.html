@@ -1,12 +1,19 @@
 @switch (kind()) {
   @case ('male') {
-    <span class="gender-icon male" aria-label="male" title="male">&#9794;</span>
+    <span class="gender-icon male" [attr.aria-label]="'gender.male' | t" [title]="'gender.male' | t"
+      >&#9794;</span
+    >
   }
   @case ('female') {
-    <span class="gender-icon female" aria-label="female" title="female">&#9792;</span>
+    <span
+      class="gender-icon female"
+      [attr.aria-label]="'gender.female' | t"
+      [title]="'gender.female' | t"
+      >&#9792;</span
+    >
   }
   @case ('mixed') {
-    <span class="gender-icon mixed" aria-label="mixed" title="mixed">
+    <span class="gender-icon mixed" [attr.aria-label]="'s1.mixed' | t" [title]="'s1.mixed' | t">
       <span class="male">&#9794;</span><span class="female">&#9792;</span>
     </span>
   }
