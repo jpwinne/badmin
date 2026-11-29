@@ -1,0 +1,98 @@
+@if (open()) {
+  <div class="dialog-backdrop" (click)="cancel()">
+    <div
+      class="dialog import-dialog"
+      (click)="$event.stopPropagation()"
+      role="dialog"
+      aria-modal="true"
+    >
+      <h3>{{ 'import.title' | t }}</h3>
+
+      @if (!data()?.encounters?.length) {
+        <p class="hint-text">{{ 'import.hint' | t }}</p>
+        <textarea
+          class="json-input"
+          rows="8"
+          spellcheck="false"
+          [placeholder]="'import.placeholder' | t"
+          [value]="text()"
+          (input)="setText($any($event.target).value)"
+        ></textarea>
+        <div class="import-inputs">
+          <label class="btn btn-secondary file-button">
+            {{ 'import.file' | t }}
+            <input
+              type="file"
+              accept=".json,.txt,application/json,text/plain"
+              (change)="loadFile($event)"
+            />
+          </label>
+          <button
+            type="button"
+            class="btn btn-primary"
+            [disabled]="!text().trim()"
+            (click)="analyse()"
+          >
+            {{ 'import.find' | t }}
+          </button>
+        </div>
+      } @else {
+        <p>{{ 'import.pick' | t: { count: rows().length } }}</p>
+        <ul class="encounter-list">
+          @for (row of rows(); track row.id) {
+            <li>
+              <label class="encounter-row" [class.selected]="row.id === selectedId()">
+                <input
+                  type="radio"
+                  name="encounter"
+                  [checked]="row.id === selectedId()"
+                  (change)="select(row.id)"
+                />
+                <span class="encounter-text">
+                  <span class="encounter-teams">
+                    <app-gender-icon [kind]="typeIcon[row.type]" />
+                    {{ row.home }} – {{ row.away }}
+                  </span>
+                  <span class="encounter-meta">
+                    {{ row.date }}
+                    @if (row.drawName) {
+                      · {{ row.drawName }}
+                    }
+                    · {{ row.status | t }}
+                  </span>
+                </span>
+              </label>
+            </li>
+          }
+        </ul>
+
+        @for (line of planSummary(); track $index) {
+          <p class="hint-text summary-line">{{ line | t }}</p>
+        }
+        @if (hasExistingData()) {
+          <p class="warning-text">{{ 'import.replaceWarning' | t }}</p>
+        }
+      }
+
+      @if (errorMessage()) {
+        <p class="error-text">{{ errorMessage()! | t }}</p>
+      }
+
+      <div class="dialog-actions">
+        @if (data()?.encounters?.length) {
+          <button type="button" class="btn btn-secondary" (click)="setText(text())">
+            {{ 'common.back' | t }}
+          </button>
+        }
+        <button type="button" class="btn btn-secondary" (click)="cancel()">
+          {{ 'common.cancel' | t }}
+        </button>
+        @if (data()?.encounters?.length) {
+          <button type="button" class="btn btn-primary" [disabled]="!plan()" (click)="confirm()">
+            {{ 'import.import' | t }}
+          </button>
+        }
+      </div>
+    </div>
+  </div>
+}

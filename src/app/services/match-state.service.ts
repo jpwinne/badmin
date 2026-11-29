@@ -13,21 +13,12 @@ import {
   TeamState,
   WizardStep,
 } from '../models/match-state.model';
+import { emptySetup } from './empty-setup';
+import type { ImportPlan, ImportSide } from './import-plan';
 import { buildStartMatches, replayLive } from './live-replay';
 import { correctedAwaySetup } from './match-verification';
 
 const STORAGE_KEY = 'badmin-match-state';
-
-function emptySetup(): TeamMatchSetup {
-  return {
-    menDoubles: [0, 1, 2, 3].map(() => ({ player1Id: null, player2Id: null })),
-    menSingles: [null, null, null, null],
-    womenDoubles: [0, 1, 2, 3].map(() => ({ player1Id: null, player2Id: null })),
-    womenSingles: [null, null, null, null],
-    mixedDoubles: [0, 1].map(() => ({ maleId: null, femaleId: null })),
-    completed: false,
-  };
-}
 
 function emptyTeam(defaultName: string): TeamState {
   return {
@@ -78,6 +69,46 @@ function migrate(saved: MatchState): MatchState {
     return { ...s, live: { ...(live as LiveMatchState), rosters } };
   }
   return { ...s, live: s.step === 9 ? startLive(s) : emptyLive() };
+}
+
+function importedTeam(side: ImportSide): TeamState {
+  return {
+    name: side.name,
+    players: side.players,
+    playersCompleted: !!side.setup,
+    setup: side.setup ? { ...side.setup, completed: true } : emptySetup(),
+  };
+}
+
+/**
+ * S1.1: the state for an imported encounter. Without a line-up the user
+ * continues at the home roster (S2). With both line-ups the setups are filled in
+ * and the user lands on the overview (S6); when games were already played, the
+ * live match starts right away with those games marked as played (S8). The
+ * S6.1 correction is not applied: the line-ups are what was actually played.
+ */
+function importedState(plan: ImportPlan): MatchState {
+  const homeTeam = importedTeam(plan.home);
+  const awayTeam = importedTeam(plan.away);
+  const s: MatchState = {
+    step: 2,
+    competitionType: plan.competitionType,
+    homeTeam,
+    awayTeam,
+    live: emptyLive(),
+  };
+  if (!plan.home.setup || !plan.away.setup) {
+    return s;
+  }
+  if (!plan.playedSlots.length) {
+    return { ...s, step: 6 };
+  }
+  const live: LiveMatchState = {
+    start: buildStartMatches(plan.competitionType, homeTeam.setup, awayTeam.setup),
+    rosters: { home: homeTeam.players, away: awayTeam.players },
+    actions: plan.playedSlots.map((ref) => ({ type: 'play', ...ref })),
+  };
+  return { ...s, step: 9, live };
 }
 
 function defaultState(): MatchState {
@@ -166,6 +197,14 @@ export class MatchStateService {
     );
   }
 
+  /**
+   * S1.1: replaces the whole setup by an imported encounter (see
+   * `importedState`). With a match in play, the user must first confirm erasing it.
+   */
+  importMatch(plan: ImportPlan): void {
+    this.guardSetupChange(() => this.stateSignal.set(importedState(plan)));
+  }
+
   continueFromStep1(): void {
     this.stateSignal.update((s) => (s.competitionType ? { ...s, step: 2 } : s));
   }
@@ -212,9 +251,18 @@ export class MatchStateService {
     this.updateTeam(side, (team) => ({ ...team, name }));
   }
 
-  addPlayer(side: TeamSide, player: StoredPlayer): void {
-    const teamPlayer: TeamPlayer = { ...player, id: crypto.randomUUID() };
-    this.changeTeam(side, (team) => ({ ...team, players: [...team.players, teamPlayer] }));
+  /**
+   * Adds a library player to the team, keeping its library id (S2.2 / S2.3).
+   * Adding a player who is already on the team updates that player instead.
+   */
+  addPlayer(side: TeamSide, player: Omit<StoredPlayer, 'id'> & { id?: string }): void {
+    const teamPlayer: TeamPlayer = { ...player, id: player.id ?? crypto.randomUUID() };
+    this.changeTeam(side, (team) => {
+      const at = team.players.findIndex((p) => p.id === teamPlayer.id);
+      const players = [...team.players];
+      players.splice(at < 0 ? players.length : at, at < 0 ? 0 : 1, teamPlayer);
+      return { ...team, players };
+    });
   }
 
   removePlayer(side: TeamSide, id: string): void {

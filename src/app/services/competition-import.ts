@@ -1,0 +1,379 @@
+import { CompetitionType, Gender } from '../models/player.model';
+
+/**
+ * S1.1: flexible parser for competition data pasted as JSON (e.g. the GraphQL
+ * response of the federation's competition website). It looks for the JSON
+ * inside any surrounding text, finds every object that looks like an
+ * encounter (an object with a `home` and an `away` team), and ignores all
+ * fields it does not need. Pure functions only: no Angular, no storage.
+ */
+
+type Obj = Record<string, unknown>;
+
+export type ImportGameKind = 'single' | 'double' | 'mixed';
+
+/** A player as known from the data: name, rankings and (if found) gender. */
+export interface ImportedPlayerInfo {
+  id: string;
+  name: string | null;
+  gender: Gender | null;
+  singleRanking?: number;
+  doubleRanking?: number;
+  mixedRanking?: number;
+}
+
+export interface ImportedGamePlayer {
+  id: string;
+  /** 1 = home, 2 = away. */
+  team: 1 | 2;
+  /** 1 or 2 within the team (in a mixed double usually 1 = man, 2 = woman). */
+  position: number;
+}
+
+export interface ImportedGame {
+  kind: ImportGameKind;
+  order: number;
+  players: ImportedGamePlayer[];
+  /** A winner or a set score is known. */
+  played: boolean;
+}
+
+export interface ImportedTeam {
+  id: string | null;
+  name: string;
+  /** Ids of the team's base players (often without name or ranking). */
+  playerIds: string[];
+}
+
+/** One team encounter (8 games between two teams on one date). */
+export interface ImportedEncounter {
+  id: string;
+  date: string | null;
+  drawName: string | null;
+  competitionType: CompetitionType | null;
+  home: ImportedTeam;
+  away: ImportedTeam;
+  homeScore: number | null;
+  awayScore: number | null;
+  games: ImportedGame[];
+  /** Players with the names and rankings as they were in this encounter. */
+  players: ImportedPlayerInfo[];
+}
+
+export interface ImportData {
+  /** Sorted by date, oldest first. */
+  encounters: ImportedEncounter[];
+  /** All players over all encounters; rankings of the most recent encounter win. */
+  players: Map<string, ImportedPlayerInfo>;
+}
+
+// ----- small, forgiving field readers -----------------------------------
+
+function isObj(value: unknown): value is Obj {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** The first of the given fields holding a non-empty string (or a number, as text). */
+function str(o: Obj | null, ...keys: string[]): string | null {
+  for (const key of keys) {
+    const value = o?.[key];
+    if (typeof value === 'string' && value.trim()) {
+      return value.trim();
+    }
+    if (typeof value === 'number') {
+      return String(value);
+    }
+  }
+  return null;
+}
+
+/** The first of the given fields holding a number (numeric strings are accepted). */
+function num(o: Obj | null, ...keys: string[]): number | null {
+  for (const key of keys) {
+    const value = o?.[key];
+    const n = typeof value === 'string' && value.trim() ? Number(value) : value;
+    if (typeof n === 'number' && Number.isFinite(n)) {
+      return n;
+    }
+  }
+  return null;
+}
+
+function obj(o: Obj | null, ...keys: string[]): Obj | null {
+  for (const key of keys) {
+    if (isObj(o?.[key])) {
+      return o![key] as Obj;
+    }
+  }
+  return null;
+}
+
+function objects(o: Obj | null, ...keys: string[]): Obj[] {
+  for (const key of keys) {
+    const value = o?.[key];
+    if (Array.isArray(value)) {
+      return value.filter(isObj);
+    }
+    if (isObj(value) && Array.isArray(value['rows'])) {
+      return (value['rows'] as unknown[]).filter(isObj);
+    }
+  }
+  return [];
+}
+
+// ----- finding the JSON inside arbitrary text ------------------------------
+
+/** Index of the bracket closing the one at `start`, or -1 (strings and escapes are skipped). */
+function matchingEnd(text: string, start: number): number {
+  let depth = 0;
+  let inString = false;
+  for (let i = start; i < text.length; i++) {
+    const c = text[i];
+    if (inString) {
+      if (c === '\\') i++;
+      else if (c === '"') inString = false;
+    } else if (c === '"') {
+      inString = true;
+    } else if (c === '{' || c === '[') {
+      depth++;
+    } else if (c === '}' || c === ']') {
+      depth--;
+      if (depth === 0) return i;
+    }
+  }
+  return -1;
+}
+
+/**
+ * S1.1: every JSON value found in the text. The whole text is tried first;
+ * otherwise each `{` / `[` is tried as the start of a JSON block, so log lines,
+ * HTTP headers or other text around the JSON are simply skipped.
+ */
+export function extractJsonValues(text: string): unknown[] {
+  try {
+    return [JSON.parse(text.trim())];
+  } catch {
+    // Not pure JSON: search for JSON blocks below.
+  }
+  const found: unknown[] = [];
+  let i = 0;
+  const opening = /[{[]/g;
+  while (i < text.length) {
+    opening.lastIndex = i;
+    const begin = opening.exec(text)?.index ?? -1;
+    if (begin < 0) break;
+    const end = matchingEnd(text, begin);
+    try {
+      found.push(JSON.parse(text.slice(begin, end + 1)));
+      i = end + 1;
+    } catch {
+      i = begin + 1;
+    }
+  }
+  return found;
+}
+
+// ----- finding encounters inside any JSON structure --------------------------
+
+function isEncounter(o: Obj): boolean {
+  const home = obj(o, 'home', 'homeTeam');
+  const away = obj(o, 'away', 'awayTeam');
+  return !!home && !!away && !!str(home, 'name', 'id') && !!str(away, 'name', 'id');
+}
+
+/** Walks the whole value; JSON nested as a string (e.g. in a HAR file) is parsed too. */
+function collectEncounters(value: unknown, out: Obj[], depth = 0): void {
+  if (depth > 40) return;
+  if (typeof value === 'string') {
+    const s = value.trim();
+    if (s.length > 50 && (s.startsWith('{') || s.startsWith('['))) {
+      extractJsonValues(s).forEach((v) => collectEncounters(v, out, depth + 1));
+    }
+  } else if (Array.isArray(value)) {
+    value.forEach((v) => collectEncounters(v, out, depth + 1));
+  } else if (isObj(value)) {
+    if (isEncounter(value)) {
+      out.push(value);
+      return;
+    }
+    Object.values(value).forEach((v) => collectEncounters(v, out, depth + 1));
+  }
+}
+
+// ----- interpreting codes -----------------------------------------------------
+
+/** Competition / team type codes: M(en), F/W/V(women), MX(mixed), also Dutch words. */
+export function competitionTypeFromCode(code: string | null): CompetitionType | null {
+  const c = (code ?? '').trim().toUpperCase();
+  if (['M', 'H', 'MEN', 'MALE', 'HEREN'].includes(c)) return 'men';
+  if (['F', 'W', 'V', 'D', 'WOMEN', 'FEMALE', 'DAMES'].includes(c)) return 'women';
+  if (['MX', 'X', 'MIX', 'MIXED', 'G', 'GD', 'GEMENGD'].includes(c)) return 'mixed';
+  return null;
+}
+
+function genderFromCode(code: string | null): Gender | null {
+  const c = (code ?? '').trim().toUpperCase();
+  if (['M', 'MALE', 'MAN', 'H'].includes(c)) return 'male';
+  if (['F', 'FEMALE', 'WOMAN', 'V', 'W'].includes(c)) return 'female';
+  return null;
+}
+
+function gameKindFromCode(code: string | null, playerCount: number): ImportGameKind {
+  const c = (code ?? '').trim().toUpperCase();
+  if (['S', 'SINGLE', 'HE', 'DE'].includes(c)) return 'single';
+  if (['MX', 'MIX', 'MIXED', 'GD', 'X'].includes(c)) return 'mixed';
+  if (['D', 'DOUBLE', 'HD', 'DD'].includes(c)) return 'double';
+  return playerCount <= 2 ? 'single' : 'double';
+}
+
+/** Searches a (small) object tree for the first value of a field, e.g. `eventType`. */
+function findField(value: unknown, key: string, depth = 0): string | null {
+  if (!isObj(value) || depth > 6) return null;
+  const direct = str(value, key);
+  if (direct) return direct;
+  for (const child of Object.values(value)) {
+    const found = findField(child, key, depth + 1);
+    if (found) return found;
+  }
+  return null;
+}
+
+// ----- parsing one encounter ------------------------------------------------
+
+function playerInfo(raw: Obj): ImportedPlayerInfo | null {
+  // Some queries nest the person: { player: { id, fullName }, team: 1, ... }.
+  const p = { ...raw, ...(obj(raw, 'player', 'person') ?? {}) };
+  const id = str(p, 'id', 'playerId', 'memberId');
+  if (!id) return null;
+  const first = str(p, 'firstName');
+  const last = str(p, 'lastName');
+  const joined = [first, last].filter(Boolean).join(' ');
+  const info: ImportedPlayerInfo = {
+    id,
+    name: str(p, 'fullName', 'name', 'displayName') ?? (joined || null),
+    gender: genderFromCode(str(p, 'gender', 'sex')),
+  };
+  const single = num(p, 'single', 'singleRanking', 'singles');
+  const double = num(p, 'double', 'doubleRanking', 'doubles');
+  const mixed = num(p, 'mix', 'mixed', 'mixedRanking');
+  if (single != null) info.singleRanking = single;
+  if (double != null) info.doubleRanking = double;
+  if (mixed != null) info.mixedRanking = mixed;
+  return info;
+}
+
+function parseTeam(raw: Obj | null): ImportedTeam {
+  const players = objects(raw, 'players', 'entries')
+    .map((p) => str({ ...p, ...(obj(p, 'player') ?? {}) }, 'id', 'playerId'))
+    .filter((id): id is string => !!id);
+  return {
+    id: str(raw, 'id'),
+    name: str(raw, 'name', 'teamName', 'abbreviation') ?? '',
+    playerIds: [...new Set(players)],
+  };
+}
+
+function isGamePlayed(game: Obj): boolean {
+  const winner = num(game, 'winner');
+  if (winner === 1 || winner === 2) return true;
+  return [1, 2, 3].some(
+    (set) => (num(game, `set${set}Team1`) ?? 0) > 0 || (num(game, `set${set}Team2`) ?? 0) > 0,
+  );
+}
+
+function parseGame(raw: Obj, index: number): ImportedGame {
+  const players: ImportedGamePlayer[] = [];
+  for (const p of objects(raw, 'players', 'gamePlayers')) {
+    const id = playerInfo(p)?.id;
+    const team = num(p, 'team', 'teamNumber', 'side');
+    if (id && (team === 1 || team === 2)) {
+      players.push({ id, team, position: num(p, 'player', 'position', 'number') ?? 1 });
+    }
+  }
+  return {
+    kind: gameKindFromCode(str(raw, 'gameType', 'type', 'kind'), players.length),
+    order: num(raw, 'order', 'orderNumber', 'number') ?? index + 1,
+    players,
+    played: isGamePlayed(raw),
+  };
+}
+
+function encounterType(raw: Obj, home: Obj | null, away: Obj | null): CompetitionType | null {
+  return (
+    competitionTypeFromCode(str(home, 'type')) ??
+    competitionTypeFromCode(str(away, 'type')) ??
+    competitionTypeFromCode(findField(raw, 'eventType')) ??
+    competitionTypeFromCode(str(raw, 'type'))
+  );
+}
+
+function encounterPlayers(raw: Obj, games: Obj[]): ImportedPlayerInfo[] {
+  const byId = new Map<string, ImportedPlayerInfo>();
+  const captains = [obj(raw, 'home'), obj(raw, 'away')].map((t) => obj(t, 'captain'));
+  for (const c of captains) {
+    const info = c ? playerInfo(c) : null;
+    if (info) byId.set(info.id, info);
+  }
+  for (const game of games) {
+    for (const p of objects(game, 'players', 'gamePlayers')) {
+      const info = playerInfo(p);
+      if (info) byId.set(info.id, { ...byId.get(info.id), ...info });
+    }
+  }
+  return [...byId.values()];
+}
+
+function parseEncounter(raw: Obj, index: number): ImportedEncounter {
+  const home = obj(raw, 'home', 'homeTeam');
+  const away = obj(raw, 'away', 'awayTeam');
+  const games = objects(raw, 'games', 'matches');
+  return {
+    id: str(raw, 'id') ?? `encounter-${index + 1}`,
+    date: str(raw, 'date', 'startDate', 'playedAt'),
+    drawName: str(obj(raw, 'drawCompetition', 'draw'), 'name'),
+    competitionType: encounterType(raw, home, away),
+    home: parseTeam(home),
+    away: parseTeam(away),
+    homeScore: num(raw, 'homeScore', 'scoreHome'),
+    awayScore: num(raw, 'awayScore', 'scoreAway'),
+    games: games.map(parseGame).sort((a, b) => a.order - b.order),
+    players: encounterPlayers(raw, games),
+  };
+}
+
+// ----- all players over all encounters -----------------------------------------
+
+/** Merges player infos: later (more recent) values win, but known fields are never lost. */
+function mergePlayers(encounters: ImportedEncounter[]): Map<string, ImportedPlayerInfo> {
+  const players = new Map<string, ImportedPlayerInfo>();
+  for (const encounter of encounters) {
+    for (const info of encounter.players) {
+      const known = players.get(info.id);
+      const defined = Object.fromEntries(Object.entries(info).filter(([, v]) => v != null));
+      players.set(info.id, { ...known, ...defined } as ImportedPlayerInfo);
+    }
+  }
+  return players;
+}
+
+function byDate(a: ImportedEncounter, b: ImportedEncounter): number {
+  if (!a.date || !b.date) return a.date ? -1 : b.date ? 1 : 0;
+  return a.date.localeCompare(b.date);
+}
+
+/**
+ * S1.1: parses pasted text into all encounters and players it contains.
+ * Returns null when the text holds no JSON at all.
+ */
+export function parseCompetitionText(text: string): ImportData | null {
+  const values = extractJsonValues(text);
+  if (!values.length) return null;
+  const raw: Obj[] = [];
+  values.forEach((v) => collectEncounters(v, raw));
+  const seen = new Set<string>();
+  const encounters = raw
+    .map(parseEncounter)
+    .filter((e) => !seen.has(e.id) && !!seen.add(e.id))
+    .sort(byDate);
+  return { encounters, players: mergePlayers(encounters) };
+}

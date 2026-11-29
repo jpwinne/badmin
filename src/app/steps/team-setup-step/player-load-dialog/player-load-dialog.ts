@@ -96,6 +96,7 @@ export class PlayerLoadDialog {
 
   private toStoredPlayer(row: LoadRow): StoredPlayer {
     return {
+      id: row.player.id,
       name: row.player.name,
       gender: row.player.gender,
       singleRanking: row.single!,
@@ -105,10 +106,8 @@ export class PlayerLoadDialog {
   }
 
   private buildRows(): void {
-    const existingNames = new Set(this.existingPlayers().map((p) => p.name));
-    const stored = this.playerStorage
-      .getAll(this.gender())
-      .filter((p) => !existingNames.has(p.name));
+    const existingIds = new Set(this.existingPlayers().map((p) => p.id));
+    const stored = this.playerStorage.getAll(this.gender()).filter((p) => !existingIds.has(p.id));
     this.rows.set(
       stored.map((player) => ({
         player,

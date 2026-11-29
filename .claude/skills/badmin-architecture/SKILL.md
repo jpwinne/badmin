@@ -42,7 +42,7 @@ rearranged.
 
 | step | Spec | Component (`src/app/steps/...`) |
 |---|---|---|
-| 1 | S1 competition type men/women/mixed | `competition-type-step` |
+| 1 | S1 competition type men/women/mixed, S1.1 JSON import | `competition-type-step` + `import-dialog` |
 | 2 / 4 | S2 / S4 home / away roster | `team-setup-step` (`side` input) + `player-form-dialog`, `player-load-dialog`, `player-list`, `team-name-input` |
 | 3 / 5 | S3 / S5 home / away match setup | `match-setup-step` + `doubles-assignment`, `singles-assignment`, `mixed-doubles-assignment` |
 | 6 | S6 / S6.1 overview + identical-match check | `matches-overview` |
@@ -68,7 +68,10 @@ Shared UI: `src/app/shared/confirm-dialog` (generic "are you sure?") and `shared
 | `services/match-verification.ts` | S6.1 identical doubles detection/fix, `correctedAwaySetup` |
 | `services/match-rows.ts` | S6 read-only row texts |
 | `services/play-order.ts` | S7 play order proposal (two courts, no player clashes) |
-| `services/player-storage.service.ts` | player library in localStorage, keys `male-<name>` / `female-<name>` |
+| `services/player-storage.service.ts` | player library in localStorage, keys `badmin-player-<id>` (migrates old `male-<name>` keys). Team players keep the library id |
+| `services/competition-import.ts` | S1.1 parser: finds JSON in any text, finds encounters (objects with home/away), players and games |
+| `services/import-plan.ts` | S1.1: one encounter -> `ImportPlan` (type, rosters, setups, played slots); `MatchStateService.importMatch` applies it |
+| `services/empty-setup.ts` | `emptySetup()` |
 | `i18n/en.json`, `i18n/nl.json` | **all UI texts**, one flat key→text file per language |
 | `i18n/i18n.service.ts`, `i18n/translate.pipe.ts`, `i18n/message.ts` | translation service, `t` / `teamName` pipes, `Message` type |
 

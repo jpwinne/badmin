@@ -26,3 +26,7 @@
 .type-option input {
   accent-color: #1565c0;
 }
+
+.import-button {
+  width: 100%;
+}

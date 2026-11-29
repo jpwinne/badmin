@@ -1,6 +1,12 @@
 <div class="card">
   <h2>{{ 's1.title' | t }}</h2>
 
+  <!-- S1.1: import a match from competition JSON -->
+  <button type="button" class="btn btn-secondary import-button" (click)="importOpen.set(true)">
+    {{ 's1.import' | t }}
+  </button>
+  <p class="hint-text">{{ 's1.or' | t }}</p>
+
   <div class="type-options">
     <label class="type-option" [class.selected]="competitionType() === 'men'">
       <input
@@ -48,6 +54,13 @@
     </button>
   </div>
 </div>
+
+<app-import-dialog
+  [open]="importOpen()"
+  [hasExistingData]="hasExistingTeamData()"
+  (imported)="onImported($event)"
+  (cancelled)="importOpen.set(false)"
+/>
 
 <app-confirm-dialog
   [open]="confirmChangeOpen()"

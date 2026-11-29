@@ -10,7 +10,7 @@
       }
 
       <ul class="player-rows">
-        @for (row of rows(); track row.player.name; let i = $index) {
+        @for (row of rows(); track row.player.id; let i = $index) {
           <li class="player-row">
             <label class="row-checkbox">
               <input type="checkbox" [checked]="row.selected" (change)="toggle(i)" />

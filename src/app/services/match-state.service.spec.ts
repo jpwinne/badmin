@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { parseCompetitionText } from './competition-import';
+import { buildImportPlan } from './import-plan';
 import { findMatch } from './live-match';
 import { MatchStateService } from './match-state.service';
 
@@ -216,5 +218,95 @@ describe('MatchStateService: language independence', () => {
     const service = TestBed.inject(MatchStateService);
     expect(service.homeTeam().name).toBe('');
     expect(service.awayTeam().name).toBe('BC Gent');
+  });
+});
+
+describe('MatchStateService S1.1 (import)', () => {
+  let service: MatchStateService;
+
+  beforeEach(() => {
+    localStorage.clear();
+    TestBed.configureTestingModule({ providers: [MatchStateService] });
+    service = TestBed.inject(MatchStateService);
+  });
+
+  const player = (id: string, team: number, position: number) => ({
+    id,
+    fullName: id.toUpperCase(),
+    team,
+    player: position,
+    single: 9,
+    double: 9,
+  });
+
+  function encounter(played: boolean) {
+    const names = ['a', 'b', 'c'];
+    const opponents = ['x', 'y', 'z'];
+    const doubles = [
+      [0, 1],
+      [0, 2],
+      [1, 2],
+    ].map(([i, j], n) => ({
+      gameType: 'D',
+      order: n + 1,
+      winner: played ? 1 : null,
+      players: [
+        player(names[i], 1, 1),
+        player(names[j], 1, 2),
+        player(opponents[i], 2, 1),
+        player(opponents[j], 2, 2),
+      ],
+    }));
+    const singles = names.map((name, n) => ({
+      gameType: 'S',
+      order: n + 5,
+      winner: played && n === 0 ? 2 : null,
+      players: [player(name, 1, 1), player(opponents[n], 2, 1)],
+    }));
+    return {
+      id: 'e',
+      date: '2026-11-22T19:00:00.000Z',
+      home: { id: 'h', name: 'Home club', type: 'M', players: [] },
+      away: { id: 'w', name: 'Away club', type: 'M', players: [] },
+      games: [...doubles, ...singles],
+    };
+  }
+
+  function importEncounter(played: boolean): void {
+    const data = parseCompetitionText(JSON.stringify(encounter(played)))!;
+    service.importMatch(buildImportPlan(data, data.encounters[0]));
+  }
+
+  it('imports a match with line-ups but nothing played into the overview (S6)', () => {
+    importEncounter(false);
+    expect(service.step()).toBe(6);
+    expect(service.competitionType()).toBe('men');
+    expect(service.homeTeam().name).toBe('Home club');
+    expect(service.homeTeam().players.map((p) => p.id)).toEqual(['a', 'b', 'c']);
+    expect(service.awayTeam().setup.menSingles).toEqual(['x', 'y', 'z', null]);
+    expect(service.matchInPlay()).toBe(false);
+  });
+
+  it('imports played games as played live matches (S8)', () => {
+    importEncounter(true);
+    expect(service.step()).toBe(9);
+    const playedOrder = service.liveSnapshot().playedOrder;
+    expect(playedOrder.length).toBe(4);
+    expect(playedOrder[3]).toEqual({ category: 'menSingles', index: 0 });
+    expect(
+      service
+        .liveSnapshot()
+        .matches.find((m) => m.category === 'menDoubles')!
+        .home.map((p) => p.playerId),
+    ).toEqual(['a', 'b']);
+  });
+
+  it('asks before an import erases a match in play', () => {
+    importEncounter(true);
+    importEncounter(false);
+    expect(service.setupChangePending()).toBe(true);
+    service.confirmSetupChange();
+    expect(service.step()).toBe(6);
+    expect(service.matchInPlay()).toBe(false);
   });
 });

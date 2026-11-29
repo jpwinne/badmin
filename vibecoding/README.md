@@ -38,6 +38,16 @@ S1 select the type of competition match (men, woman or mixed)
 - For mixed competition, the matches are labelled HD (double men), DD (double women), HE1, HE2, (2 singles men) DE1, DE2, (2 singles women), MD1, MD2 (2 mixed doubles)
 - show a button 'reset all' to reset the entire page, make sure to ask for confirmation by end user with a popup, as this will erase the complete match setup.
 
+S1.1 import a competition match from JSON
+
+- S1 shows an 'import' button. Its popup accepts pasted text (or a file) holding competition JSON, e.g. the GraphQL response of the competition website ('encounterCompetitions.rows').
+- The parser is flexible: text around the JSON is ignored, any object with a 'home' and an 'away' team counts as a team match (encounter), and all irrelevant fields are ignored.
+- All team matches found are listed (date, teams, division, played score or 'not played yet'); the user selects exactly one to import.
+- Competition type: from the team type / event type (M = men, F = women, MX = mixed). Player names and rankings come from the games; the most recent encounter gives the rankings. In a mixed competition the genders are derived: in a mixed double player 1 is the man and player 2 the woman.
+- With known line-ups (games with players), the rosters are the players who played, and both match setups are filled in (games in order: HD1..HD4, HE1..HE4, etc.). Games already played are marked as played in S8, and the app opens S8; with line-ups but nothing played, it opens S6.
+- Without line-ups (not played yet), a roster holds the team's base players plus everybody who played for that team in another encounter of the JSON; the app opens S2. Players without a known name or ranking are left out.
+- Imported players are saved to the player library under their player id.
+
 S2 create home team
 
 S2.1 provide a 'team name' in an input text box, max length 64
@@ -51,7 +61,7 @@ S2.2.1 After clicking the 'add male player', a popup shows up which allows to en
 - 'double ranking'
 - only in case for the 'mixed' game type (see S1), a 'mixed ranking'.
   Each ranking is an integer number in the range [1,12], where 1 is the highest ranking (best player) and 12 is the lowest possible ranking. The 'mixed ranking' is irrelevant in a men or women only game, hence not asked for in that case.
-  After providing the required name and rankings, a 'Save' button is clickable in the popup, and this saves the 'player' to local storage with local storage name 'male-playerName', which keeps a simple json structure of the player name, gender and the 3 rankings (of which mixed ranking may still be blank in the storage). Override any player already stored in local storage, but first ask the user to confirm to overwrite it.
+  After providing the required name and rankings, a 'Save' button is clickable in the popup, and this saves the 'player' to local storage with local storage name 'badmin-player-<id>' (a unique player id: a generated one, or the federation id for imported players, see S1.1), which keeps a simple json structure of the player id, name, gender and the 3 rankings (of which mixed ranking may still be blank in the storage). Override any player already stored in local storage, but first ask the user to confirm to overwrite it.
   Players of a 'male game', could later be reused in a mixed game, but the mixed ranking will have to be asked.
 
 S2.3 show 'load male player' button (only shown for 'men' and 'mixed' games)

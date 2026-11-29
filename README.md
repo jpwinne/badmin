@@ -36,6 +36,14 @@ ng build
 
 This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
 
+## Web version on GitHub Pages
+
+The web app is published at **https://jpwinne.github.io/badmin/** by the workflow `.github/workflows/deploy-pages.yml`. On every push to `master` it runs the unit tests (a failing test stops the deployment), builds with `npm run build:pages` (`ng build --base-href /badmin/`, because the site lives under `/badmin/`) and publishes `dist/badmin/browser`. It can also be started by hand from the Actions tab.
+
+- One-time setup: repository **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+- The site is public; every user's data stays in their own browser (`localStorage`).
+- On a phone: open the link, then *Add to Home Screen* (iPhone: Safari → Share). The app still needs internet to start; it has no offline caching yet.
+
 ## Mobile app with Capacitor
 
 This project is packaged as a native mobile app using [Capacitor](https://capacitorjs.com/), which wraps the Angular build in a native WebView shell. No backend server is required — the app runs fully standalone on the device.

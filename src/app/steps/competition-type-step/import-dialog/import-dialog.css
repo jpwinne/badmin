@@ -1,0 +1,90 @@
+.import-dialog {
+  max-width: 560px;
+}
+
+.json-input {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: monospace;
+  font-size: 0.8rem;
+  padding: 0.5rem;
+  border: 1px solid #c9ccd1;
+  border-radius: 0.35rem;
+  resize: vertical;
+}
+
+.import-inputs {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.file-button {
+  position: relative;
+  overflow: hidden;
+}
+
+.file-button input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.encounter-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0;
+}
+
+.encounter-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.55rem 0.5rem;
+  border: 1px solid #e0e3e7;
+  border-radius: 0.4rem;
+  margin-bottom: 0.4rem;
+  cursor: pointer;
+}
+
+.encounter-row.selected {
+  border-color: #1565c0;
+  background: #e8f0fe;
+}
+
+.encounter-row input {
+  margin-top: 0.2rem;
+  accent-color: #1565c0;
+}
+
+.encounter-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.encounter-teams {
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.encounter-meta {
+  color: #5f6368;
+  font-size: 0.8rem;
+}
+
+.summary-line {
+  margin: 0.2rem 0;
+}
+
+.warning-text {
+  color: #e65100;
+  font-size: 0.85rem;
+  margin: 0.4rem 0;
+}

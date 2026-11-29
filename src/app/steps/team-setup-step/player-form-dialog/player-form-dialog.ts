@@ -15,8 +15,9 @@ const RANKING_OPTIONS = Array.from({ length: 12 }, (_, i) => i + 1);
 
 /**
  * Popup to create a new player or edit an existing team player (S2.2.1 / S2.4.1).
- * Saves the player into the local storage library, asking for confirmation
- * before overwriting an existing stored entry with the same name.
+ * Saves the player into the local storage library under its id. A new player
+ * with the name of a stored player (same gender) overwrites that entry after
+ * confirmation, keeping its id; an edited player keeps its own id.
  */
 @Component({
   imports: [ConfirmDialog, TranslatePipe],
@@ -63,10 +64,11 @@ export class PlayerFormDialog {
       return;
     }
     const player = this.buildPlayer();
-    const editing = this.editingPlayer();
-    const isRename = !!editing && editing.name !== player.name;
-    if ((!editing || isRename) && this.playerStorage.exists(player.gender, player.name)) {
-      this.pendingPlayer = player;
+    const existing = this.editingPlayer()
+      ? null
+      : this.playerStorage.findByName(player.gender, player.name);
+    if (existing) {
+      this.pendingPlayer = { ...player, id: existing.id };
       this.overwriteConfirmOpen.set(true);
       return;
     }
@@ -92,11 +94,15 @@ export class PlayerFormDialog {
 
   private buildPlayer(): StoredPlayer {
     return {
+      id: this.editingPlayer()?.id ?? crypto.randomUUID(),
       name: this.nameValue().trim(),
       gender: this.gender(),
       singleRanking: this.singleRanking()!,
       doubleRanking: this.doubleRanking()!,
-      mixedRanking: this.needsMixedRanking ? this.mixedRanking()! : undefined,
+      // Outside mixed games the mixed ranking is not asked, but a known one is kept.
+      mixedRanking: this.needsMixedRanking
+        ? this.mixedRanking()!
+        : this.editingPlayer()?.mixedRanking,
     };
   }
 
