@@ -3,6 +3,8 @@ import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor, PluginListenerHandle } from '@capacitor/core';
 import { previousStep } from './services/back-navigation';
 import { MatchStateService } from './services/match-state.service';
+import { ScoreDisplayService } from './services/score-display.service';
+import { BadmanRefreshService } from './services/badman-refresh.service';
 import { I18nService, Language, LANGUAGES } from './i18n/i18n.service';
 import { TranslatePipe } from './i18n/translate.pipe';
 import { ConfirmDialog } from './shared/confirm-dialog/confirm-dialog';
@@ -44,6 +46,19 @@ export class App {
 
   readonly step = this.matchState.step;
   readonly resetConfirmOpen = signal(false);
+  private readonly scoreDisplay = inject(ScoreDisplayService);
+  private readonly badmanRefresh = inject(BadmanRefreshService);
+  /** S1.3 / S1.4: the score bar sits on top of the screens that show the matches (S6, S8). */
+  private readonly scoreScreen = computed(() => this.step() === 6 || this.step() === 9);
+  /** S1.3: "hide scores" is offered when there are imported set scores. */
+  readonly showScoreToggle = computed(
+    () => this.scoreScreen() && this.matchState.scores().length > 0,
+  );
+  readonly scoresHidden = this.scoreDisplay.hidden;
+  /** S1.4: "refresh from badman" is offered for a match imported from badman.app. */
+  readonly showRefresh = computed(() => this.scoreScreen() && this.badmanRefresh.available());
+  readonly refreshing = this.badmanRefresh.refreshing;
+  readonly refreshResult = this.badmanRefresh.result;
   readonly matchInPlay = this.matchState.matchInPlay;
   readonly actionCount = computed(() => this.matchState.live().actions.length);
   readonly setupChangePending = this.matchState.setupChangePending;
@@ -55,6 +70,14 @@ export class App {
     if (Capacitor.isNativePlatform()) {
       this.listenToBackButton();
     }
+  }
+
+  setScoresHidden(hidden: boolean): void {
+    this.scoreDisplay.setHidden(hidden);
+  }
+
+  refreshFromBadman(): void {
+    void this.badmanRefresh.refresh();
   }
 
   /**

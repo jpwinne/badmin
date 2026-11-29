@@ -1,8 +1,9 @@
-import { DoublePair, MixedPair, TeamState } from '../models/match-state.model';
+import { DoublePair, MatchSlotRef, MixedPair, TeamState } from '../models/match-state.model';
 import { CompetitionType, TeamPlayer } from '../models/player.model';
 
 /** A single labelled match row combining both teams' entries (S6). */
 export interface MatchRow {
+  ref: MatchSlotRef;
   label: string;
   home: string;
   away: string;
@@ -38,6 +39,7 @@ function genderRows(
   singleKey: 'menSingles' | 'womenSingles',
 ): MatchRow[] {
   const doubles = home.setup[doubleKey].map((pair, i) => ({
+    ref: { category: doubleKey, index: i },
     label: `${doublePrefix}${i + 1}`,
     home: pairText(pair, home.players),
     away: pairText(away.setup[doubleKey][i], away.players),
@@ -45,6 +47,7 @@ function genderRows(
     awayIds: pairIds(away.setup[doubleKey][i]),
   }));
   const singles = home.setup[singleKey].map((id, i) => ({
+    ref: { category: singleKey, index: i },
     label: `${singlePrefix}${i + 1}`,
     home: singleText(id, home.players),
     away: singleText(away.setup[singleKey][i], away.players),
@@ -57,6 +60,7 @@ function genderRows(
 function mixedRows(home: TeamState, away: TeamState): MatchRow[] {
   const rows: MatchRow[] = [
     {
+      ref: { category: 'menDoubles', index: 0 },
       label: 'HD',
       home: pairText(home.setup.menDoubles[0], home.players),
       away: pairText(away.setup.menDoubles[0], away.players),
@@ -64,6 +68,7 @@ function mixedRows(home: TeamState, away: TeamState): MatchRow[] {
       awayIds: pairIds(away.setup.menDoubles[0]),
     },
     {
+      ref: { category: 'womenDoubles', index: 0 },
       label: 'DD',
       home: pairText(home.setup.womenDoubles[0], home.players),
       away: pairText(away.setup.womenDoubles[0], away.players),
@@ -71,12 +76,11 @@ function mixedRows(home: TeamState, away: TeamState): MatchRow[] {
       awayIds: pairIds(away.setup.womenDoubles[0]),
     },
   ];
-  rows.push(...singleCategoryRows('HE', home.setup.menSingles, away.setup.menSingles, home, away));
-  rows.push(
-    ...singleCategoryRows('DE', home.setup.womenSingles, away.setup.womenSingles, home, away),
-  );
+  rows.push(...singleCategoryRows('menSingles', 'HE', home, away));
+  rows.push(...singleCategoryRows('womenSingles', 'DE', home, away));
   for (let i = 0; i < 2; i++) {
     rows.push({
+      ref: { category: 'mixedDoubles', index: i },
       label: `MD${i + 1}`,
       home: mixedPairText(home.setup.mixedDoubles[i], home.players),
       away: mixedPairText(away.setup.mixedDoubles[i], away.players),
@@ -88,13 +92,14 @@ function mixedRows(home: TeamState, away: TeamState): MatchRow[] {
 }
 
 function singleCategoryRows(
+  category: 'menSingles' | 'womenSingles',
   prefix: string,
-  homeSlots: (string | null)[],
-  awaySlots: (string | null)[],
   home: TeamState,
   away: TeamState,
 ): MatchRow[] {
-  return homeSlots.slice(0, 2).map((id, i) => ({
+  const awaySlots = away.setup[category];
+  return home.setup[category].slice(0, 2).map((id, i) => ({
+    ref: { category, index: i },
     label: `${prefix}${i + 1}`,
     home: singleText(id, home.players),
     away: singleText(awaySlots[i], away.players),

@@ -2,6 +2,8 @@ import { Component, computed, inject } from '@angular/core';
 import { TeamNamePipe, TranslatePipe } from '../../i18n/translate.pipe';
 import { MatchStateService } from '../../services/match-state.service';
 import { buildMatchRows } from '../../services/match-rows';
+import { scoreText } from '../../services/match-scores';
+import { ScoreDisplayService } from '../../services/score-display.service';
 import { verifyMatchSetup } from '../../services/match-verification';
 
 /** S6: read-only overview of all 8 labelled matches, combining both teams' setups. */
@@ -18,8 +20,16 @@ export class MatchesOverview {
   readonly homeTeam = this.matchState.homeTeam;
   readonly awayTeam = this.matchState.awayTeam;
 
+  private readonly scoresHidden = inject(ScoreDisplayService).hidden;
+
+  /** S6 rows, with the set scores of imported games (S1.3) unless hidden. */
   readonly rows = computed(() =>
-    buildMatchRows(this.competitionType(), this.homeTeam(), this.awayTeam()),
+    buildMatchRows(this.competitionType(), this.homeTeam(), this.awayTeam()).map((row) => ({
+      ...row,
+      score: this.scoresHidden()
+        ? null
+        : scoreText(this.matchState.scores(), row.ref, row.homeIds, row.awayIds),
+    })),
   );
 
   /** S6.1: detect identical home/away double match-ups before allowing play to start. */

@@ -75,6 +75,9 @@ Shared UI: `src/app/shared/confirm-dialog` (generic "are you sure?") and `shared
 | `services/import-genders.ts` | S1.1: derives genders in mixed competitions (same/different-gender relations plus weighted hints: game order, mixed position, stated gender) |
 | `services/import-plan.ts` | S1.1: one encounter -> `ImportPlan` (type, rosters, setups, played slots); `MatchStateService.importMatch` applies it. Also `encounterMatchesFilter` (S1.2 search) |
 | `services/empty-setup.ts` | `emptySetup()` |
+| `services/match-scores.ts` | S1.3: `scoreText`: the imported set scores of a slot, only while it has the same players |
+| `services/badman-refresh.service.ts` | S1.4: "Refresh from badman" (button in `app.html` on S6/S8): reloads only the encounter in `state.badman` (`encounterRequest` by id; app roster genders fill gaps via `withKnownPlayers`) and calls `MatchStateService.applyBadmanRefresh` (new scores + `play` actions appended for newly played games; existing actions kept) |
+| `services/score-display.service.ts` | S1.3: "hide scores" choice (localStorage `badmin-hide-scores`, apart from the match state); the checkbox is in `app.html` on S6/S8 |
 | `i18n/en.json`, `i18n/nl.json` | **all UI texts**, one flat key→text file per language |
 | `i18n/i18n.service.ts`, `i18n/translate.pipe.ts`, `i18n/message.ts` | translation service, `t` / `teamName` pipes, `Message` type |
 
@@ -83,7 +86,9 @@ Shared UI: `src/app/shared/confirm-dialog` (generic "are you sure?") and `shared
 ### Setup part (S1–S7): static
 
 ```
-MatchState { step: 1..9, competitionType, homeTeam: TeamState, awayTeam: TeamState, live: LiveMatchState }
+MatchState { step: 1..9, competitionType, homeTeam: TeamState, awayTeam: TeamState, live: LiveMatchState,
+             scores: MatchScore[],
+             badman: BadmanLink | null }   // S1.4: {encounterId} of a badman import, for the refresh   // S1.3: imported set scores, display only ({category, index, homeIds, awayIds, sets})
 TeamState  { name, players: TeamPlayer[], playersCompleted, setup: TeamMatchSetup }
 TeamMatchSetup {                      // ALWAYS has all arrays, whatever the competition type
   menDoubles: DoublePair[4]           // {player1Id, player2Id}

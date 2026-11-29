@@ -28,6 +28,8 @@ import {
 } from '../../services/live-match';
 import { applyAction } from '../../services/live-replay';
 import { MatchStateService } from '../../services/match-state.service';
+import { scoreText } from '../../services/match-scores';
+import { ScoreDisplayService } from '../../services/score-display.service';
 import { proposePlayOrderShortMsg } from '../../services/play-order';
 import { AddInjuryDialog } from './add-injury-dialog/add-injury-dialog';
 import { JoinCoupleDialog, JoinCoupleOption } from './join-couple-dialog/join-couple-dialog';
@@ -64,6 +66,8 @@ export interface MatchView {
   ref: MatchSlotRef;
   label: string;
   sides: SideView[];
+  /** S1.3: set scores of the imported game (small text), null when unknown or hidden. */
+  score: string | null;
 }
 
 /** One entry of the chronological action log (S8.1 / S8.2 / S8.3.2.1 / S8.4). */
@@ -124,6 +128,7 @@ export class LiveMatchStep {
   readonly awayTeam = this.matchState.awayTeam;
   readonly live = this.matchState.live;
   readonly snapshot = this.matchState.liveSnapshot;
+  private readonly scoresHidden = inject(ScoreDisplayService).hidden;
 
   readonly addInjuryOpen = signal(false);
   readonly joinCoupleTarget = signal<{
@@ -277,6 +282,14 @@ export class LiveMatchStep {
         ),
         canJoinCouple: editable && this.canJoinCouple(match, side),
       })),
+      score: this.scoresHidden()
+        ? null
+        : scoreText(
+            this.matchState.scores(),
+            match,
+            match.home.map((p) => p.playerId),
+            match.away.map((p) => p.playerId),
+          ),
     };
   }
 

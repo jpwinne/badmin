@@ -44,7 +44,18 @@ function startLive(s: MatchState): LiveMatchState {
   };
 }
 
-/** Older persisted states used a snapshot/undo model that cannot be replayed: restart live play. */
+/**
+ * The live start for imported line-ups: they are what was actually played, so
+ * the S6.1 correction is not applied (S1.1 / S1.4).
+ */
+function importedLive(s: MatchState): LiveMatchState {
+  return {
+    start: buildStartMatches(s.competitionType, s.homeTeam.setup, s.awayTeam.setup),
+    rosters: { home: s.homeTeam.players, away: s.awayTeam.players },
+    actions: [],
+  };
+}
+
 /**
  * Older states stored the English default team names; an empty name now means
  * "default", which the view shows in the current language (S2.1.1).
@@ -96,6 +107,8 @@ function importedState(plan: ImportPlan): MatchState {
     homeTeam,
     awayTeam,
     live: emptyLive(),
+    scores: plan.scores,
+    badman: plan.badman ?? null,
   };
   if (!plan.home.setup || !plan.away.setup) {
     return s;
@@ -104,8 +117,7 @@ function importedState(plan: ImportPlan): MatchState {
     return { ...s, step: 6 };
   }
   const live: LiveMatchState = {
-    start: buildStartMatches(plan.competitionType, homeTeam.setup, awayTeam.setup),
-    rosters: { home: homeTeam.players, away: awayTeam.players },
+    ...importedLive(s),
     actions: plan.playedSlots.map((ref) => ({ type: 'play', ...ref })),
   };
   return { ...s, step: 9, live };
@@ -119,6 +131,8 @@ function defaultState(): MatchState {
     homeTeam: emptyTeam(''),
     awayTeam: emptyTeam(''),
     live: emptyLive(),
+    scores: [],
+    badman: null,
   };
 }
 
@@ -136,6 +150,8 @@ export class MatchStateService {
   readonly homeTeam = computed(() => this.stateSignal().homeTeam);
   readonly awayTeam = computed(() => this.stateSignal().awayTeam);
   readonly live = computed(() => this.stateSignal().live);
+  /** S1.3: set scores of imported games, only shown, never kept up to date by the app. */
+  readonly scores = computed(() => this.stateSignal().scores);
 
   /** S8: the current live situation, always derived by replaying all actions on the start. */
   readonly liveSnapshot = computed(() => {
@@ -192,6 +208,8 @@ export class MatchStateService {
           homeTeam: emptyTeam(s.homeTeam.name),
           awayTeam: emptyTeam(s.awayTeam.name),
           live: emptyLive(),
+          scores: [],
+          badman: null,
         };
       }),
     );
@@ -203,6 +221,40 @@ export class MatchStateService {
    */
   importMatch(plan: ImportPlan): void {
     this.guardSetupChange(() => this.stateSignal.set(importedState(plan)));
+  }
+
+  /**
+   * S1.4: applies a refresh from badman.app. The scores are replaced, and the
+   * games badman shows as played are marked as played, after all earlier
+   * actions: injuries, replacements and rearrangements stay. Nothing is ever
+   * unmarked. When the live match had not started yet, it starts (S8).
+   * Returns how many matches were newly marked as played.
+   */
+  applyBadmanRefresh(plan: ImportPlan): number {
+    let added = 0;
+    this.stateSignal.update((s) => {
+      const started = s.live.start.length > 0;
+      const live = started ? s.live : importedLive(s);
+      const played = replayLive(live.start, live.actions, live.rosters).matches.filter(
+        (m) => m.played,
+      );
+      const newPlays = plan.playedSlots.filter(
+        (ref) => !played.some((m) => m.category === ref.category && m.index === ref.index),
+      );
+      added = newPlays.length;
+      if (!added) return { ...s, scores: plan.scores };
+      const actions = [
+        ...live.actions,
+        ...newPlays.map((ref) => ({ type: 'play' as const, ...ref })),
+      ];
+      return {
+        ...s,
+        scores: plan.scores,
+        live: { ...live, actions },
+        step: started ? s.step : 9,
+      };
+    });
+    return added;
   }
 
   continueFromStep1(): void {

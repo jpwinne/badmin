@@ -12,6 +12,9 @@
         <span class="match-detail">{{ row.home }}</span>
         <span class="vs-text">{{ 'common.vs' | t }}</span>
         <span class="match-detail">{{ row.away }}</span>
+        @if (row.score) {
+          <span class="score-text">{{ row.score }}</span>
+        }
       </li>
     }
   </ul>

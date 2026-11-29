@@ -142,6 +142,23 @@ export interface LiveSnapshot {
  */
 export type WizardStep = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 
+/**
+ * S1.3: the set scores of an imported game, only to show them (the app keeps
+ * no scores itself). The players are kept too: a score is only shown while the
+ * slot still has exactly these players.
+ */
+export interface MatchScore extends MatchSlotRef {
+  homeIds: string[];
+  awayIds: string[];
+  /** [home, away] per set. */
+  sets: [number, number][];
+}
+
+/** S1.4: the badman.app encounter a match was imported from, so it can be refreshed. */
+export interface BadmanLink {
+  encounterId: string;
+}
+
 /** The complete application state, persisted as a whole to local storage. */
 export interface MatchState {
   step: WizardStep;
@@ -149,4 +166,8 @@ export interface MatchState {
   homeTeam: TeamState;
   awayTeam: TeamState;
   live: LiveMatchState;
+  /** S1.3: set scores of the imported games (empty when nothing was imported). */
+  scores: MatchScore[];
+  /** S1.4: set when the match was imported from badman.app. */
+  badman: BadmanLink | null;
 }

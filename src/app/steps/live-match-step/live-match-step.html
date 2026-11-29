@@ -41,6 +41,9 @@
               }
             </span>
           }
+          @if (match.score) {
+            <span class="score-text">{{ match.score }}</span>
+          }
           @if (row.canUndo) {
             <button
               type="button"
@@ -105,6 +108,9 @@
               }
             }
           </span>
+        }
+        @if (row.score) {
+          <span class="score-text">{{ row.score }}</span>
         }
         <span class="row-actions">
           @for (s of row.sides; track s.side) {

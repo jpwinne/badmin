@@ -108,6 +108,15 @@ export function teamEncountersRequest(teamIds: string[]): GraphQlRequest {
   };
 }
 
+/** S1.4: just one encounter, by its id: the refresh of an imported match. */
+export function encounterRequest(encounterId: string): GraphQlRequest {
+  return {
+    operationName: 'Encounter',
+    query: encountersQuery('Encounter'),
+    variables: { where: { id: encounterId }, take: 1 },
+  };
+}
+
 /** S1.2: sends the request; resolves with the response's `data`, rejects on any failure. */
 export async function fetchBadman(
   request: GraphQlRequest,

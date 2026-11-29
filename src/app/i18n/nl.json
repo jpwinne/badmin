@@ -30,6 +30,13 @@
   "kind.mixed": "gemengde dubbels",
 
   "app.language": "Taal",
+  "app.hideScores": "Scores verbergen",
+  "app.refreshBadman": "Vernieuwen van badman",
+  "app.refreshing": "Vernieuwen…",
+  "app.refreshNew": "{count} wedstrijd(en) meer gespeeld op badman.app. Scores bijgewerkt.",
+  "app.refreshNone": "Geen nieuwe wedstrijden gespeeld op badman.app. Scores bijgewerkt.",
+  "app.refreshFailed": "badman.app is niet bereikbaar. Controleer de internetverbinding en probeer opnieuw.",
+  "app.refreshNotFound": "Deze wedstrijd werd niet gevonden op badman.app.",
   "app.resetAll": "Alles wissen",
   "app.resetTitle": "Alles wissen?",
   "app.resetMessage": "Dit wist de volledige opstelling, inclusief beide ploegen en hun wedstrijdindeling. Dit kan niet ongedaan gemaakt worden.",

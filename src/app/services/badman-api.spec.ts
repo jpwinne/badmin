@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   BADMAN_API_URL,
   dayEncountersRequest,
+  encounterRequest,
   fetchBadman,
   localDayRange,
   seasonOf,
@@ -42,6 +43,10 @@ describe('S1.2 badman.app requests', () => {
     expect(seasonOf(new Date(2026, 8, 1))).toBe(2026);
     expect(seasonOf(new Date(2027, 2, 15))).toBe(2026);
     expect(seasonOf(new Date(2027, 6, 1))).toBe(2027);
+  });
+
+  it('asks just one encounter for a refresh', () => {
+    expect(encounterRequest('enc').variables).toEqual({ where: { id: 'enc' }, take: 1 });
   });
 
   it('asks the encounters of both teams, home or away', () => {

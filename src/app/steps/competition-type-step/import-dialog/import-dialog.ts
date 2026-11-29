@@ -215,9 +215,10 @@ export class ImportDialog {
 
   confirm(): void {
     const plan = this.plan();
-    if (plan) {
-      this.imported.emit(plan);
-    }
+    const encounter = this.data()?.encounters.find((e) => e.id === this.selectedId());
+    if (!plan || !encounter) return;
+    // S1.4: a badman import can be refreshed later (scores and played matches).
+    this.imported.emit(this.online() ? { ...plan, badman: { encounterId: encounter.id } } : plan);
   }
 
   cancel(): void {

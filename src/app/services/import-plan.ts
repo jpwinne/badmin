@@ -1,4 +1,10 @@
-import { MatchCategory, MatchSlotRef, TeamMatchSetup } from '../models/match-state.model';
+import {
+  BadmanLink,
+  MatchCategory,
+  MatchScore,
+  MatchSlotRef,
+  TeamMatchSetup,
+} from '../models/match-state.model';
 import { CompetitionType, Gender, TeamPlayer } from '../models/player.model';
 import {
   ImportData,
@@ -29,6 +35,10 @@ export interface ImportPlan {
   away: ImportSide;
   /** Slots of the games already played, in game order (only when both setups are known). */
   playedSlots: MatchSlotRef[];
+  /** S1.3: set scores of the games with a score (only when both setups are known). */
+  scores: MatchScore[];
+  /** S1.4: set by the import popup when the encounter came from badman.app. */
+  badman?: BadmanLink;
   /** Team players left out because their name, ranking or gender is unknown. */
   skippedPlayers: number;
 }
@@ -76,6 +86,21 @@ export function encounterMatchesFilter(e: ImportedEncounter, filter: string): bo
     .split(/\s+/)
     .filter(Boolean)
     .every((word) => haystack.includes(word));
+}
+
+/**
+ * S1.4: adds what the app already knows about its players (gender, name,
+ * rankings) where the data lacks it. A refresh loads only one encounter, so
+ * the genders of a mixed competition cannot be derived from the season.
+ */
+export function withKnownPlayers(data: ImportData, players: TeamPlayer[]): ImportData {
+  const merged = new Map(data.players);
+  for (const p of players) {
+    const known = merged.get(p.id);
+    const defined = Object.fromEntries(Object.entries(known ?? {}).filter(([, v]) => v != null));
+    merged.set(p.id, { ...p, ...defined, gender: known?.gender ?? p.gender });
+  }
+  return { ...data, players: merged };
 }
 
 /** Best guess of the competition type: the data's own code, else whether mixed games exist. */
@@ -204,6 +229,7 @@ interface SetupResult {
   home: TeamMatchSetup;
   away: TeamMatchSetup;
   played: MatchSlotRef[];
+  scores: MatchScore[];
 }
 
 /** Maps every game (in game order) to the next free slot of its category: HD1, HD2, ... */
@@ -213,7 +239,7 @@ function buildSetups(
   genderOf: GenderOf,
   roster: Set<string>,
 ): SetupResult {
-  const result: SetupResult = { home: emptySetup(), away: emptySetup(), played: [] };
+  const result: SetupResult = { home: emptySetup(), away: emptySetup(), played: [], scores: [] };
   const slots = allMatchSlots(type);
   const used = new Map<MatchCategory, number>();
   const rank = { single: 0, double: 0, mixed: 0 };
@@ -223,14 +249,16 @@ function buildSetups(
     used.set(category, index + 1);
     const ref = slots.find((s) => s.category === category && s.index === index);
     if (!ref) continue;
-    for (const side of [1, 2] as const) {
-      const ids = game.players
+    const [homeIds, awayIds] = ([1, 2] as const).map((side) =>
+      game.players
         .filter((p) => p.team === side && roster.has(p.id))
         .sort((a, b) => a.position - b.position)
-        .map((p) => p.id);
-      fillSlot(side === 1 ? result.home : result.away, ref, ids, genderOf);
-    }
+        .map((p) => p.id),
+    );
+    fillSlot(result.home, ref, homeIds, genderOf);
+    fillSlot(result.away, ref, awayIds, genderOf);
     if (game.played) result.played.push(ref);
+    if (game.sets.length) result.scores.push({ ...ref, homeIds, awayIds, sets: game.sets });
   }
   return result;
 }
@@ -258,6 +286,7 @@ export function buildImportPlan(data: ImportData, e: ImportedEncounter): ImportP
     home: { name: e.home.name, players: players[0], setup: hasLineUp(1) ? setups.home : null },
     away: { name: e.away.name, players: players[1], setup: hasLineUp(2) ? setups.away : null },
     playedSlots: bothKnown ? setups.played : [],
+    scores: bothKnown ? setups.scores : [],
     skippedPlayers,
   };
 }

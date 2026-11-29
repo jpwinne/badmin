@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseCompetitionData } from './competition-import';
-import { buildImportPlan, encounterMatchesFilter } from './import-plan';
+import { buildImportPlan, encounterMatchesFilter, withKnownPlayers } from './import-plan';
 
 // ----- fixture: the shape of a badman.app answer (see badman-api.ts), shortened -----------------
 
@@ -154,5 +154,18 @@ describe('S1.2 encounterMatchesFilter', () => {
     expect(encounterMatchesFilter(encounter, 'SENTSE  3e prov')).toBe(true);
     expect(encounterMatchesFilter(encounter, 'pbo sentsé')).toBe(true);
     expect(encounterMatchesFilter(encounter, 'sentse lede')).toBe(false);
+  });
+});
+
+describe('S1.4 withKnownPlayers', () => {
+  it('fills in what the app knows where the data lacks it, but keeps the data', () => {
+    const data = parseCompetitionData(answer);
+    const known = withKnownPlayers(data, [
+      { id: 'm1', name: 'Mo', gender: 'male', singleRanking: 9, doubleRanking: 8, mixedRanking: 7 },
+      { id: 'seppe', name: 'Old', gender: 'male', singleRanking: 12, doubleRanking: 12 },
+    ]);
+    expect(data.players.get('m1')?.gender).toBeFalsy();
+    expect(known.players.get('m1')).toMatchObject({ gender: 'male', singleRanking: 9 });
+    expect(known.players.get('seppe')).toMatchObject({ name: 'Seppe Welvaert', singleRanking: 9 });
   });
 });

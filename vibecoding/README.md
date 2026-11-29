@@ -60,6 +60,20 @@ S1.2 import today's match from badman.app
 - When a match is selected, all matches of both teams in their season are loaded too, so the rosters also hold the players who played for the teams before (reserves). Importing waits for this; if it fails, only today's data is used.
 - When badman.app cannot be reached, an error asks to check the internet connection, with a 'try again' button.
 
+S1.3 show the set scores of imported games
+
+- The app does not keep scores itself. When an imported match (badman or JSON) has set scores, they are shown in S6 and S8 in a small, grey font under the players of that match, home score first (e.g. '21-15 18-21 21-19').
+- A score is only shown while the match still has exactly the players who played it (a changed setup, replacement or rearrangement hides it).
+- On top of S6 and S8 a checkbox 'hide scores' hides all scores; it is only shown when there are imported scores. The choice is remembered apart from the match state (local storage 'badmin-hide-scores'), like the language.
+- The scores are kept with the match state; choosing another competition type, a new import or 'reset all' drops them.
+
+S1.4 refresh from badman.app
+
+- For a match imported from badman.app (S1.2), S6 and S8 show a button 'refresh from badman' on top, next to 'hide scores'. The id of the imported encounter is kept in the match state for this.
+- A refresh loads only that one encounter again (by its id, about 2 KB). The players' genders, names and rankings the app already has fill what the data lacks (in a mixed competition the genders cannot be derived from one encounter alone). Its scores replace the shown scores, and every game badman shows as played that is not played in the app yet is marked as played (in game order), after all actions already recorded. Injuries, replacements, rearrangements and matches played in the app are kept; nothing is unmarked. These new 'played' actions can be undone like any other.
+- When the live match had not started yet (S6), a refresh with played games starts it (S8), without the S6.1 correction, as on import.
+- Next to the button a short line tells how many matches were newly played, or that the match was not found or badman.app could not be reached.
+
 S2 create home team
 
 S2.1 provide a 'team name' in an input text box, max length 64

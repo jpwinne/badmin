@@ -250,6 +250,10 @@ describe('MatchStateService S1.1 (import)', () => {
       gameType: 'D',
       order: n + 1,
       winner: played ? 1 : null,
+      set1Team1: played ? 21 : null,
+      set1Team2: played ? 17 - n : null,
+      set2Team1: played ? 21 : null,
+      set2Team2: played ? 10 : null,
       players: [
         player(names[i], 1, 1),
         player(names[j], 1, 2),
@@ -285,6 +289,40 @@ describe('MatchStateService S1.1 (import)', () => {
     expect(service.homeTeam().players.map((p) => p.id)).toEqual(['a', 'b', 'c']);
     expect(service.awayTeam().setup.menSingles).toEqual(['x', 'y', 'z', null]);
     expect(service.matchInPlay()).toBe(false);
+  });
+
+  it('keeps the set scores of the imported games, and drops them with a new competition type (S1.3)', () => {
+    importEncounter(true);
+    expect(service.scores().map((x) => [x.category, x.index, x.sets])).toEqual([
+      [
+        'menDoubles',
+        0,
+        [
+          [21, 17],
+          [21, 10],
+        ],
+      ],
+      [
+        'menDoubles',
+        1,
+        [
+          [21, 16],
+          [21, 10],
+        ],
+      ],
+      [
+        'menDoubles',
+        2,
+        [
+          [21, 15],
+          [21, 10],
+        ],
+      ],
+    ]);
+    expect(service.scores()[0]).toMatchObject({ homeIds: ['a', 'b'], awayIds: ['x', 'y'] });
+    service.setCompetitionType('women');
+    service.confirmSetupChange();
+    expect(service.scores()).toEqual([]);
   });
 
   it('imports played games as played live matches (S8)', () => {

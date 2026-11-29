@@ -18,6 +18,35 @@
 </header>
 
 <main class="main">
+  @if (showRefresh() || showScoreToggle()) {
+    <div class="score-bar">
+      @if (showRefresh()) {
+        <!-- S1.4: new scores and played matches from badman.app; other actions stay -->
+        <button
+          type="button"
+          class="btn btn-secondary refresh-button"
+          [disabled]="refreshing()"
+          (click)="refreshFromBadman()"
+        >
+          ↻ {{ (refreshing() ? 'app.refreshing' : 'app.refreshBadman') | t }}
+        </button>
+        @if (refreshResult(); as result) {
+          <span class="refresh-result">{{ result | t }}</span>
+        }
+      }
+      @if (showScoreToggle()) {
+        <!-- S1.3: imported set scores are shown in a small font; this hides them -->
+        <label class="score-toggle">
+          <input
+            type="checkbox"
+            [checked]="scoresHidden()"
+            (change)="setScoresHidden($any($event.target).checked)"
+          />
+          {{ 'app.hideScores' | t }}
+        </label>
+      }
+    </div>
+  }
   @if (matchInPlay() && step() < 9) {
     <!-- Setup may be viewed during match play; changing it erases the match play. -->
     <div class="match-in-play-banner">

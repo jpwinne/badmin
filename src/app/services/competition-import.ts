@@ -36,6 +36,8 @@ export interface ImportedGame {
   players: ImportedGamePlayer[];
   /** A winner or a set score is known. */
   played: boolean;
+  /** The set scores [home, away] known so far (none for a game not played). */
+  sets: [number, number][];
 }
 
 export interface ImportedTeam {
@@ -308,6 +310,17 @@ function isGamePlayed(game: Obj): boolean {
   );
 }
 
+/** S1.3: the set scores of a game; a set counts once one of both scores is above 0. */
+function gameSets(game: Obj): [number, number][] {
+  const sets: [number, number][] = [];
+  for (const set of [1, 2, 3]) {
+    const home = num(game, `set${set}Team1`);
+    const away = num(game, `set${set}Team2`);
+    if (home != null && away != null && (home > 0 || away > 0)) sets.push([home, away]);
+  }
+  return sets;
+}
+
 function parseGame(raw: Obj, index: number): ImportedGame {
   const players: ImportedGamePlayer[] = [];
   for (const p of objects(raw, 'players', 'gamePlayers')) {
@@ -322,6 +335,7 @@ function parseGame(raw: Obj, index: number): ImportedGame {
     order: num(raw, 'order', 'orderNumber', 'number') ?? index + 1,
     players,
     played: isGamePlayed(raw),
+    sets: gameSets(raw),
   };
 }
 

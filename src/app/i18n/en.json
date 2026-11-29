@@ -30,6 +30,13 @@
   "kind.mixed": "mixed doubles",
 
   "app.language": "Language",
+  "app.hideScores": "Hide scores",
+  "app.refreshBadman": "Refresh from badman",
+  "app.refreshing": "Refreshing…",
+  "app.refreshNew": "{count} more match(es) played on badman.app. Scores updated.",
+  "app.refreshNone": "No new matches played on badman.app. Scores updated.",
+  "app.refreshFailed": "badman.app could not be reached. Check the internet connection and try again.",
+  "app.refreshNotFound": "This match was not found on badman.app.",
   "app.resetAll": "Reset all",
   "app.resetTitle": "Reset everything?",
   "app.resetMessage": "This will erase the complete match setup, including both teams and their match assignments. This cannot be undone.",
