@@ -24,7 +24,7 @@
           <span class="match-label">{{ match.label }}</span>
           @for (s of match.sides; track s.side) {
             @if (!$first) {
-              <img class="vs-icon" src="/icons/versus.svg" [alt]="'common.vs' | t" />
+              <img class="vs-icon" src="icons/versus.svg" [alt]="'common.vs' | t" />
             }
             <span class="match-detail">
               @for (pos of s.positions; track pos.position) {
@@ -82,7 +82,7 @@
         <span class="match-label">{{ row.label }}</span>
         @for (s of row.sides; track s.side) {
           @if (!$first) {
-            <img class="vs-icon" src="/icons/versus.svg" [alt]="'common.vs' | t" />
+            <img class="vs-icon" src="icons/versus.svg" [alt]="'common.vs' | t" />
           }
           <span class="match-detail">
             @for (pos of s.positions; track pos.position) {
