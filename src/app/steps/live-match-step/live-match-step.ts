@@ -29,7 +29,6 @@ import {
 import { applyAction } from '../../services/live-replay';
 import { MatchStateService } from '../../services/match-state.service';
 import { scoreText } from '../../services/match-scores';
-import { ScoreDisplayService } from '../../services/score-display.service';
 import { proposePlayOrderShortMsg } from '../../services/play-order';
 import { AddInjuryDialog } from './add-injury-dialog/add-injury-dialog';
 import { JoinCoupleDialog, JoinCoupleOption } from './join-couple-dialog/join-couple-dialog';
@@ -128,7 +127,6 @@ export class LiveMatchStep {
   readonly awayTeam = this.matchState.awayTeam;
   readonly live = this.matchState.live;
   readonly snapshot = this.matchState.liveSnapshot;
-  private readonly scoresHidden = inject(ScoreDisplayService).hidden;
 
   readonly addInjuryOpen = signal(false);
   readonly joinCoupleTarget = signal<{
@@ -282,14 +280,12 @@ export class LiveMatchStep {
         ),
         canJoinCouple: editable && this.canJoinCouple(match, side),
       })),
-      score: this.scoresHidden()
-        ? null
-        : scoreText(
-            this.matchState.scores(),
-            match,
-            match.home.map((p) => p.playerId),
-            match.away.map((p) => p.playerId),
-          ),
+      score: scoreText(
+        this.matchState.scores(),
+        match,
+        match.home.map((p) => p.playerId),
+        match.away.map((p) => p.playerId),
+      ),
     };
   }
 

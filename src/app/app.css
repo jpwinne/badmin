@@ -75,10 +75,3 @@
   flex: 1 1 10rem;
 }
 
-.score-toggle {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  margin-left: auto;
-  cursor: pointer;
-}

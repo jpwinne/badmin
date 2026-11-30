@@ -64,7 +64,7 @@ S1.3 show the set scores of imported games
 
 - The app does not keep scores itself. When an imported match (badman or JSON) has set scores, they are shown in S6 and S8 in a small, grey font under the players of that match, home score first (e.g. '21-15 18-21 21-19').
 - A score is only shown while the match still has exactly the players who played it (a changed setup, replacement or rearrangement hides it).
-- On top of S8 a checkbox 'hide scores' hides all scores; it is only shown when there are imported scores. S6 never shows scores and has no such checkbox. The choice is remembered apart from the match state (local storage 'badmin-hide-scores'), like the language.
+- S8 always shows the scores; there is no option to hide them. S6 never shows scores.
 - The scores are kept with the match state; choosing another competition type, a new import or 'reset all' drops them.
 
 S1.4 refresh from badman.app

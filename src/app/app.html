@@ -26,32 +26,19 @@
 <app-switch-game-dialog [open]="switchOpen()" (closed)="switchOpen.set(false)" />
 
 <main class="main">
-  @if (showRefresh() || showScoreToggle()) {
+  @if (showRefresh()) {
     <div class="score-bar">
-      @if (showRefresh()) {
-        <!-- S1.4: new scores and played matches from badman.app; other actions stay -->
-        <button
-          type="button"
-          class="btn btn-secondary refresh-button"
-          [disabled]="refreshing()"
-          (click)="refreshFromBadman()"
-        >
-          ↻ {{ (refreshing() ? 'app.refreshing' : 'app.refreshBadman') | t }}
-        </button>
-        @if (refreshResult(); as result) {
-          <span class="refresh-result">{{ result | t }}</span>
-        }
-      }
-      @if (showScoreToggle()) {
-        <!-- S1.3: imported set scores are shown in a small font; this hides them -->
-        <label class="score-toggle">
-          <input
-            type="checkbox"
-            [checked]="scoresHidden()"
-            (change)="setScoresHidden($any($event.target).checked)"
-          />
-          {{ 'app.hideScores' | t }}
-        </label>
+      <!-- S1.4: new scores and played matches from badman.app; other actions stay -->
+      <button
+        type="button"
+        class="btn btn-secondary refresh-button"
+        [disabled]="refreshing()"
+        (click)="refreshFromBadman()"
+      >
+        ↻ {{ (refreshing() ? 'app.refreshing' : 'app.refreshBadman') | t }}
+      </button>
+      @if (refreshResult(); as result) {
+        <span class="refresh-result">{{ result | t }}</span>
       }
     </div>
   }

@@ -30,7 +30,6 @@
   "kind.mixed": "mixed doubles",
 
   "app.language": "Language",
-  "app.hideScores": "Hide scores",
   "app.refreshBadman": "Refresh from badman",
   "app.refreshing": "Refreshing…",
   "app.refreshNew": "{count} more match(es) played on badman.app. Scores updated.",

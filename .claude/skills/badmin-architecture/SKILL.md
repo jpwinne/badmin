@@ -81,7 +81,6 @@ Shared UI: `src/app/shared/confirm-dialog` (generic "are you sure?") and `shared
 | `services/parked-matches.service.ts`, `leader-matches.service.ts`, `match-switch.service.ts` | S1.7: other badman matches parked in localStorage `badmin-match-state:<encounterId>`; today's matches of the leader (header button `app.html` + `switch-game-dialog/` when 2+); `switchTo` parks the active match, then restores + refreshes (or imports) the chosen one via `MatchStateService.replaceState` / `replaceWithImport` (no erase guard). S1 imports go through `importPlan` (parks instead of erasing). With a leader, S1 lists his/her matches (radio, first selected) and `open` opens one (refresh / restore / import, then `resumeStep` when left on S1) |
 | `services/match-day.ts`, `match-day.service.ts` | S1.8: the match day of the S1 date picker (not stored; today on load and on a new day); every day-based badman request uses `MatchDayService.day()` |
 | `services/text-search.ts` | `matchesAllWords`: the search boxes (case and accents ignored) |
-| `services/score-display.service.ts` | S1.3: "hide scores" choice (localStorage `badmin-hide-scores`, apart from the match state); the checkbox is in `app.html` on S8 only |
 | `i18n/en.json`, `i18n/nl.json` | **all UI texts**, one flat key→text file per language |
 | `i18n/i18n.service.ts`, `i18n/translate.pipe.ts`, `i18n/message.ts` | translation service, `t` / `teamName` pipes, `Message` type |
 
