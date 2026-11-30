@@ -24,20 +24,19 @@
           <span class="match-label">{{ match.label }}</span>
           @for (s of match.sides; track s.side) {
             @if (!$first) {
-              <span class="vs-text">{{ 'common.vs' | t }}</span>
+              <img class="vs-icon" src="/icons/versus.svg" [alt]="'common.vs' | t" />
             }
             <span class="match-detail">
               @for (pos of s.positions; track pos.position) {
-                @if (!$first) {
-                  <span class="position-sep">-</span>
-                }
-                @if (pos.originalText) {
-                  <span class="strike-through">{{ pos.originalText }}</span>
-                }
-                @if (pos.injuredText) {
-                  <span class="position injured">{{ pos.injuredText }}</span>
-                }
-                <span class="position">{{ pos.playerText }}</span>
+                <span class="player-line">
+                  @if (pos.originalText) {
+                    <span class="strike-through">{{ pos.originalText }}</span>
+                  }
+                  @if (pos.injuredText) {
+                    <span class="position injured">{{ pos.injuredText }}</span>
+                  }
+                  <span class="position">{{ pos.playerText }}</span>
+                </span>
               }
             </span>
           }
@@ -83,29 +82,28 @@
         <span class="match-label">{{ row.label }}</span>
         @for (s of row.sides; track s.side) {
           @if (!$first) {
-            <span class="vs-text">{{ 'common.vs' | t }}</span>
+            <img class="vs-icon" src="/icons/versus.svg" [alt]="'common.vs' | t" />
           }
           <span class="match-detail">
             @for (pos of s.positions; track pos.position) {
-              @if (!$first) {
-                <span class="position-sep">-</span>
-              }
-              @if (pos.originalText) {
-                <span class="strike-through">{{ pos.originalText }}</span>
-              }
-              @if (pos.injuredText) {
-                <span class="position injured">{{ pos.injuredText }}</span>
-                <select (change)="onReplacerChange(pos, $any($event.target).value)">
-                  <option value="" [selected]="!pos.playerId">{{ 'live.noReplacer' | t }}</option>
-                  @for (opt of pos.replacerOptions; track opt.id) {
-                    <option [value]="opt.id" [selected]="opt.id === pos.playerId">
-                      {{ opt.label }}
-                    </option>
-                  }
-                </select>
-              } @else {
-                <span class="position">{{ pos.playerText }}</span>
-              }
+              <span class="player-line">
+                @if (pos.originalText) {
+                  <span class="strike-through">{{ pos.originalText }}</span>
+                }
+                @if (pos.injuredText) {
+                  <span class="position injured">{{ pos.injuredText }}</span>
+                  <select (change)="onReplacerChange(pos, $any($event.target).value)">
+                    <option value="" [selected]="!pos.playerId">{{ 'live.noReplacer' | t }}</option>
+                    @for (opt of pos.replacerOptions; track opt.id) {
+                      <option [value]="opt.id" [selected]="opt.id === pos.playerId">
+                        {{ opt.label }}
+                      </option>
+                    }
+                  </select>
+                } @else {
+                  <span class="position">{{ pos.playerText }}</span>
+                }
+              </span>
             }
           </span>
         }

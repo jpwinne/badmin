@@ -5,8 +5,8 @@ import { CompetitionType, TeamPlayer } from '../models/player.model';
 export interface MatchRow {
   ref: MatchSlotRef;
   label: string;
-  home: string;
-  away: string;
+  home: string[];
+  away: string[];
   /** Player ids involved on each side, used for S7 clash detection. */
   homeIds: string[];
   awayIds: string[];
@@ -116,25 +116,25 @@ function mixedPairIds(pair: MixedPair | undefined): string[] {
   return [pair?.maleId, pair?.femaleId].filter((id): id is string => !!id);
 }
 
-function pairText(pair: DoublePair | undefined, players: TeamPlayer[]): string {
+function pairText(pair: DoublePair | undefined, players: TeamPlayer[]): string[] {
   const p1 = players.find((p) => p.id === pair?.player1Id);
   const p2 = players.find((p) => p.id === pair?.player2Id);
   if (!p1 || !p2) {
-    return '----';
+    return ['----'];
   }
-  return `${p1.name} (${p1.doubleRanking}) - ${p2.name} (${p2.doubleRanking})`;
+  return [`${p1.name} (${p1.doubleRanking})`, `${p2.name} (${p2.doubleRanking})`];
 }
 
-function singleText(id: string | null | undefined, players: TeamPlayer[]): string {
+function singleText(id: string | null | undefined, players: TeamPlayer[]): string[] {
   const p = players.find((pl) => pl.id === id);
-  return p ? `${p.name} (${p.singleRanking})` : '----';
+  return [p ? `${p.name} (${p.singleRanking})` : '----'];
 }
 
-function mixedPairText(pair: MixedPair | undefined, players: TeamPlayer[]): string {
+function mixedPairText(pair: MixedPair | undefined, players: TeamPlayer[]): string[] {
   const m = players.find((p) => p.id === pair?.maleId);
   const f = players.find((p) => p.id === pair?.femaleId);
   if (!m || !f) {
-    return '----';
+    return ['----'];
   }
-  return `${m.name} (${m.mixedRanking}) - ${f.name} (${f.mixedRanking})`;
+  return [`${m.name} (${m.mixedRanking})`, `${f.name} (${f.mixedRanking})`];
 }

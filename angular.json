@@ -23,6 +23,11 @@
               {
                 "glob": "**/*",
                 "input": "public"
+              },
+              {
+                "glob": "versus.svg",
+                "input": "src/app/shared/icons",
+                "output": "icons"
               }
             ],
             "styles": [

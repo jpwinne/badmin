@@ -67,31 +67,18 @@ function findCompatiblePartnerIndex(rows: MatchRow[], anchorIndex: number): numb
   return -1;
 }
 
-/** Removes the element at `fromIndex` and reinserts it right at `toIndex`. */
-function moveToIndex(rows: MatchRow[], fromIndex: number, toIndex: number): MatchRow[] {
-  const copy = [...rows];
-  const [moved] = copy.splice(fromIndex, 1);
-  copy.splice(toIndex, 0, moved);
-  return copy;
-}
-
 /**
- * Tries to pair the first playable match with the next one it doesn't clash
- * with; if that fails, tries the same starting from the second match. Only
- * ever performs a single swap, per S7.
+ * Finds the first match that can be paired with a later one (that later match
+ * being the first it doesn't clash with) and plays that pair first. Matches
+ * skipped because they had no partner follow the pair, then the remaining
+ * matches, each in their original order.
  */
 function reorderPlayable(rows: MatchRow[]): MatchRow[] {
-  if (rows.length < 2) {
-    return rows;
-  }
-  const firstPartner = findCompatiblePartnerIndex(rows, 0);
-  if (firstPartner !== -1) {
-    return moveToIndex(rows, firstPartner, 1);
-  }
-  if (rows.length > 2) {
-    const secondPartner = findCompatiblePartnerIndex(rows, 1);
-    if (secondPartner !== -1) {
-      return moveToIndex(rows, secondPartner, 2);
+  for (let anchor = 0; anchor < rows.length - 1; anchor++) {
+    const partner = findCompatiblePartnerIndex(rows, anchor);
+    if (partner !== -1) {
+      const rest = rows.filter((_, i) => i !== anchor && i !== partner);
+      return [rows[anchor], rows[partner], ...rest];
     }
   }
   return rows;

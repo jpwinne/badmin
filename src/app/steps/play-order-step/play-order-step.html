@@ -9,9 +9,17 @@
     @for (row of rows(); track row.label) {
       <li class="match-row">
         <span class="match-label">{{ row.label }}</span>
-        <span class="match-detail">{{ row.home }}</span>
-        <span class="vs-text">{{ 'common.vs' | t }}</span>
-        <span class="match-detail">{{ row.away }}</span>
+        <span class="match-detail">
+          @for (line of row.home; track $index) {
+            <span class="player-line">{{ line }}</span>
+          }
+        </span>
+        <img class="vs-icon" src="/icons/versus.svg" [alt]="'common.vs' | t" />
+        <span class="match-detail">
+          @for (line of row.away; track $index) {
+            <span class="player-line">{{ line }}</span>
+          }
+        </span>
       </li>
     }
   </ol>

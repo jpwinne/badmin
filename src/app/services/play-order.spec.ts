@@ -47,9 +47,9 @@ describe('proposePlayOrder (S7)', () => {
   });
 
   it('keeps the absolute order when no two doubles can be played together', () => {
-    // Every pair shares a player with every other pair (all built from {A,B,C,D}).
+    // Every double shares a home or away player with every other double.
     const home = team({
-      menDoubles: [pair('A', 'B'), pair('A', 'C'), pair('A', 'D'), pair('B', 'C')],
+      menDoubles: [pair('A', 'B'), pair('A', 'C'), pair('A', 'D'), pair('B', 'D')],
     });
     const away = team({
       menDoubles: [pair('W', 'X'), pair('W', 'Y'), pair('W', 'Z'), pair('X', 'Y')],
@@ -58,7 +58,7 @@ describe('proposePlayOrder (S7)', () => {
     expect(labels(rows)).toEqual(['HD1', 'HD2', 'HD3', 'HD4', 'HE1', 'HE2', 'HE3', 'HE4']);
   });
 
-  it('falls back to pairing HD2 with HD4 when HD1 cannot pair with anything', () => {
+  it('plays the HD2/HD4 pair first when HD1 cannot pair with anything', () => {
     // HD1 shares a player with HD2, HD3 and HD4 (all contain A or B). HD2 and HD4 are compatible.
     const home = team({
       menDoubles: [pair('A', 'B'), pair('A', 'C'), pair('A', 'D'), pair('B', 'F')],
@@ -67,7 +67,20 @@ describe('proposePlayOrder (S7)', () => {
       menDoubles: [pair('W', 'X'), pair('Y', 'Z'), pair('Q', 'R'), pair('S', 'T')],
     });
     const rows = proposePlayOrder('men', home, away);
-    expect(labels(rows)).toEqual(['HD1', 'HD2', 'HD4', 'HD3', 'HE1', 'HE2', 'HE3', 'HE4']);
+    expect(labels(rows)).toEqual(['HD2', 'HD4', 'HD1', 'HD3', 'HE1', 'HE2', 'HE3', 'HE4']);
+  });
+
+  it('plays the HD3/HD4 pair first when HD1 and HD2 cannot pair with anything', () => {
+    // HD1 clashes with HD2 (A), HD3 (B) and HD4 (W); HD2 clashes with HD3 (C) and HD4 (Y).
+    // HD3 and HD4 share no player.
+    const home = team({
+      menDoubles: [pair('A', 'B'), pair('A', 'C'), pair('B', 'C'), pair('D', 'E')],
+    });
+    const away = team({
+      menDoubles: [pair('W', 'X'), pair('Y', 'Z'), pair('P', 'Q'), pair('W', 'Y')],
+    });
+    const rows = proposePlayOrder('men', home, away);
+    expect(labels(rows)).toEqual(['HD3', 'HD4', 'HD1', 'HD2', 'HE1', 'HE2', 'HE3', 'HE4']);
   });
 
   it('places doubles entirely before singles', () => {

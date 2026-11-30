@@ -124,14 +124,33 @@ body {
   color: #1565c0;
 }
 
-.vs-text {
-  font-weight: 600;
-  color: #5f6368;
+/* Language-neutral red cross between home and away; the score sits right under it */
+.vs-icon {
+  display: block;
+  justify-self: center;
+  width: 1.3rem;
+  height: 1.3rem;
+}
+
+/* Each player of a couple sits on its own left-aligned line */
+.match-detail {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.player-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
 }
 
 /* S1.3: imported set scores, small so they do not take the attention */
 .score-text {
-  grid-column: 2 / 5;
+  grid-column: 3;
   grid-row: 2;
   font-size: 0.75rem;
   color: #5f6368;
@@ -149,10 +168,6 @@ body {
     grid-column: 1 / -1;
     grid-row: auto;
     text-align: left;
-  }
-
-  .vs-text {
-    text-align: center;
   }
 }
 
