@@ -9,7 +9,6 @@ import { correctedAwaySetup } from '../../services/match-verification';
 @Component({
   imports: [TranslatePipe, TeamNamePipe],
   selector: 'app-play-order-step',
-  styleUrl: './play-order-step.css',
   templateUrl: './play-order-step.html',
 })
 export class PlayOrderStep {

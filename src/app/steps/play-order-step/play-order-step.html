@@ -5,7 +5,7 @@
     {{ awayTeam().name | teamName: 'away' }}
   </p>
 
-  <ol class="match-list play-order-list">
+  <ol class="match-list">
     @for (row of rows(); track row.label) {
       <li class="match-row">
         <span class="match-label">{{ row.label }}</span>
