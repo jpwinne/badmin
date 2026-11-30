@@ -34,7 +34,6 @@
   "app.refreshBadman": "Refresh from badman",
   "app.refreshing": "Refreshing…",
   "app.refreshNew": "{count} more match(es) played on badman.app. Scores updated.",
-  "app.refreshNone": "",
   "app.refreshFailed": "badman.app could not be reached. Check the internet connection and try again.",
   "app.refreshNotFound": "This match was not found on badman.app.",
   "app.switchGame": "Switch game",

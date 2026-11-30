@@ -45,7 +45,7 @@ export class BadmanRefreshService {
         return;
       }
       const added = this.matchState.applyBadmanRefresh(buildImportPlan(data, encounter));
-      report(added ? msg('app.refreshNew', { count: added }) : msg('app.refreshNone'));
+      if (added) report(msg('app.refreshNew', { count: added }));
     } catch {
       report(msg('app.refreshFailed'));
     } finally {
