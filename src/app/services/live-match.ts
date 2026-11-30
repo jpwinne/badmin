@@ -96,15 +96,14 @@ export function isIncompleteCouple(positions: LivePosition[]): boolean {
 
 /**
  * S8.3.2.2: a couple whose two original members both dropped out and which
- * got either two replacers or none at all, so the remaining order is affected.
+ * got two replacers, so the remaining order is affected. Without replacers
+ * the couple is simply forfeited, which never forces a rearrange.
  * (A single replaced member never triggers a rearrange: ranking is ignored then.)
  */
 export function isCoupleFullyChanged(positions: LivePosition[]): boolean {
-  if (positions.length !== 2 || !positions.every((p) => p.injuredId)) {
-    return false;
-  }
-  const filled = positions.filter((p) => !!p.playerId).length;
-  return filled === 2 || filled === 0;
+  return (
+    positions.length === 2 && positions.every((p) => p.injuredId && p.playerId)
+  );
 }
 
 export function joinedKey(side: TeamSide, category: MatchCategory): string {
@@ -114,6 +113,7 @@ export function joinedKey(side: TeamSide, category: MatchCategory): string {
 /**
  * S8.3.2.2 / S8.3.2.3: whether the remaining (unplayed) matches of one
  * category for one side must be rearranged, derived from the replayed state.
+ * Only a chosen replacer requires it; without one the game is played forfeited.
  */
 export function needsRearrange(
   snapshot: LiveSnapshot,
@@ -125,7 +125,7 @@ export function needsRearrange(
     return false;
   }
   if (isSinglesCategory(category)) {
-    return unplayed.some((m) => !!m[side][0]?.injuredId);
+    return unplayed.some((m) => !!m[side][0]?.injuredId && !!m[side][0]?.playerId);
   }
   if (
     category !== 'mixedDoubles' &&

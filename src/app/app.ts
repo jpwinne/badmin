@@ -54,9 +54,9 @@ export class App {
   private readonly badmanRefresh = inject(BadmanRefreshService);
   /** S1.3 / S1.4: the score bar sits on top of the screens that show the matches (S6, S8). */
   private readonly scoreScreen = computed(() => this.step() === 6 || this.step() === 9);
-  /** S1.3: "hide scores" is offered when there are imported set scores. */
+  /** S1.3: "hide scores" is offered on S8 only, when there are imported set scores. S6 never shows scores. */
   readonly showScoreToggle = computed(
-    () => this.scoreScreen() && this.matchState.scores().length > 0,
+    () => this.step() === 9 && this.matchState.scores().length > 0,
   );
   readonly scoresHidden = this.scoreDisplay.hidden;
   /** S1.4: "refresh from badman" is offered for a match imported from badman.app. */

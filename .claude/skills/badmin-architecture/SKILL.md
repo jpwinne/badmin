@@ -81,7 +81,7 @@ Shared UI: `src/app/shared/confirm-dialog` (generic "are you sure?") and `shared
 | `services/parked-matches.service.ts`, `leader-matches.service.ts`, `match-switch.service.ts` | S1.7: other badman matches parked in localStorage `badmin-match-state:<encounterId>`; today's matches of the leader (header button `app.html` + `switch-game-dialog/` when 2+); `switchTo` parks the active match, then restores + refreshes (or imports) the chosen one via `MatchStateService.replaceState` / `replaceWithImport` (no erase guard). S1 imports go through `importPlan` (parks instead of erasing). With a leader, S1 lists his/her matches (radio, first selected) and `open` opens one (refresh / restore / import, then `resumeStep` when left on S1) |
 | `services/match-day.ts`, `match-day.service.ts` | S1.8: the match day of the S1 date picker (not stored; today on load and on a new day); every day-based badman request uses `MatchDayService.day()` |
 | `services/text-search.ts` | `matchesAllWords`: the search boxes (case and accents ignored) |
-| `services/score-display.service.ts` | S1.3: "hide scores" choice (localStorage `badmin-hide-scores`, apart from the match state); the checkbox is in `app.html` on S6/S8 |
+| `services/score-display.service.ts` | S1.3: "hide scores" choice (localStorage `badmin-hide-scores`, apart from the match state); the checkbox is in `app.html` on S8 only |
 | `i18n/en.json`, `i18n/nl.json` | **all UI texts**, one flat key→text file per language |
 | `i18n/i18n.service.ts`, `i18n/translate.pipe.ts`, `i18n/message.ts` | translation service, `t` / `teamName` pipes, `Message` type |
 
@@ -149,9 +149,10 @@ LiveSnapshot (derived, never stored) { matches, injuries, playedOrder, joinedCat
 - `setReplacement` overwrites the last action if it was a replace of the same position, so
   changing a dropdown does not stack undo steps.
 - Rearrange warnings come from `needsRearrange(snapshot, side, category)` in `live-match.ts`:
-  - singles: an open injured gap;
-  - doubles: a couple fully replaced, a couple with nobody replaced, or a join happened;
-  - mixed: a couple fully replaced.
+  - singles: an injured position with a chosen replacer;
+  - doubles: a couple fully replaced (two replacers), or a join happened;
+  - mixed: a couple fully replaced (two replacers).
+  - Never when no replacer is chosen: the game is then played forfaited.
 
   Only `rearrangeableCategories(type)` can get a warning; the single-slot HD and DD of a mixed
   competition never do. The warning is shown just above the **first remaining match of its
@@ -254,8 +255,8 @@ LiveSnapshot (derived, never stored) { matches, injuries, playedOrder, joinedCat
 
 ## Known open points (check with the user before changing behaviour)
 
-- Spec S8.3.2.3 asks for "Rearrange singles without replacement", but a TODO from the user
-  questioned it. The current code follows the spec.
+- Spec S8.3.2.3: no warning and no blocking when no replacer is chosen (the game is simply
+  forfaited), so there is no "Rearrange singles without replacement" button any more.
 - The S8 header's proposed play order is still computed from the static setup, not from the
   remaining live matches.
 - Only the live phase has undo. Setup steps S1–S5 have none, although the spec says "most

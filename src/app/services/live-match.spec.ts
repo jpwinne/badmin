@@ -116,21 +116,36 @@ describe('replayLive: rearrange singles (S8.3.2.3 example)', () => {
     expect(singlesIds(s, 'playerId')).toEqual(['Sylvio', 'Joost', 'Ivan', null]);
   });
 
-  it('flags the singles for rearranging until the rearrange is done', () => {
-    const before = replayLive(exampleStart(), [injureKoen], ROSTERS);
+  it('flags the singles for rearranging only once a replacer is chosen, until the rearrange is done', () => {
+    const injured = replayLive(exampleStart(), [injureKoen], ROSTERS);
+    expect(needsRearrange(injured, 'home', 'menSingles')).toBe(false);
+    const before = replayLive(exampleStart(), [injureKoen, didierForKoen], ROSTERS);
     expect(needsRearrange(before, 'home', 'menSingles')).toBe(true);
     expect(needsRearrange(before, 'away', 'menSingles')).toBe(false);
-    const after = replayLive(exampleStart(), [injureKoen, rearrangeSingles], ROSTERS);
+    const after = replayLive(
+      exampleStart(),
+      [injureKoen, didierForKoen, rearrangeSingles],
+      ROSTERS,
+    );
     expect(needsRearrange(after, 'home', 'menSingles')).toBe(false);
   });
 });
 
 describe('sidesBlockingPlay (S8.3.2.2 / S8.3.2.3)', () => {
-  it('blocks playing singles until the open gap is rearranged', () => {
-    const before = replayLive(exampleStart(), [injureKoen], ROSTERS);
+  it('blocks playing singles until the replaced singles are rearranged', () => {
+    const before = replayLive(exampleStart(), [injureKoen, didierForKoen], ROSTERS);
     expect(sidesBlockingPlay(before, 'men', 'menSingles')).toEqual(['home']);
-    const after = replayLive(exampleStart(), [injureKoen, rearrangeSingles], ROSTERS);
+    const after = replayLive(
+      exampleStart(),
+      [injureKoen, didierForKoen, rearrangeSingles],
+      ROSTERS,
+    );
     expect(sidesBlockingPlay(after, 'men', 'menSingles')).toEqual([]);
+  });
+
+  it('does not block singles when no replacer is chosen (forfeit)', () => {
+    const s = replayLive(exampleStart(), [injureKoen], ROSTERS);
+    expect(sidesBlockingPlay(s, 'men', 'menSingles')).toEqual([]);
   });
 
   it('does not block doubles when only one member of a couple is missing', () => {

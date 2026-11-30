@@ -201,6 +201,7 @@
   "live.joinCoupleAway": "Join couple (away)",
   "live.logNotPlayed": "{label} could not be played",
   "live.logInjury": "Injury {side} {gender} {name} ({ranks})",
+  "live.logInjuryNoGender": "Injury {side} {name} ({ranks})",
   "live.logReplaced": "{side} {label}: {injured} replaced by {replacer}",
   "live.logNoReplacer": "{side} {label}: no replacer for {injured}",
   "live.logRearranged": "{side}: rearranged remaining {kind}",

@@ -64,7 +64,7 @@ S1.3 show the set scores of imported games
 
 - The app does not keep scores itself. When an imported match (badman or JSON) has set scores, they are shown in S6 and S8 in a small, grey font under the players of that match, home score first (e.g. '21-15 18-21 21-19').
 - A score is only shown while the match still has exactly the players who played it (a changed setup, replacement or rearrangement hides it).
-- On top of S6 and S8 a checkbox 'hide scores' hides all scores; it is only shown when there are imported scores. The choice is remembered apart from the match state (local storage 'badmin-hide-scores'), like the language.
+- On top of S8 a checkbox 'hide scores' hides all scores; it is only shown when there are imported scores. S6 never shows scores and has no such checkbox. The choice is remembered apart from the match state (local storage 'badmin-hide-scores'), like the language.
 - The scores are kept with the match state; choosing another competition type, a new import or 'reset all' drops them.
 
 S1.4 refresh from badman.app
@@ -308,8 +308,7 @@ Say that Koen was injured in one of the already played double games, and we stil
 Then after the substitution we have HE1: Sylvio(9), HE2: Didier(11), HE3: Joost(10), HE4: Ivan (12); which is not ok because Joost is better than Didier, so it should be rearranged as:
 HE1: Sylvio(9), HE2: Joost(10), HE3: Didier(11), HE4: Ivan (12)
 When this happens, after choosing the replacer, show an error explaining this situation, and show a button 'rearrange singles'.
-Even in case no single player replacement is selected, show a message stating 'if you can't find a replacer for HE2, then you will have to rearrange the remaining matches, filling the gap', so show a 'Rearrange singles without replacement' button next to it.
-In the example, suppose that Koen is injured, but nobody is available to replace (or none selected), and the end user clicks 'Rearrange singles without replacement', then it should move the players to the empty spot, so HE1: Sylvio(9), HE2: Joost(10), HE3: Ivan (12), HE4: no replacer
+Even in case no single player replacement is selected, the user can simply leave the gap and play that game as forfaited: no warning is shown and playing is never blocked in that case. Only a chosen replacer triggers the rearrange warning.
 A game with no replace can also be 'played', but that will mean it is forfaited, that's not important for this application, we don't keep track of
 who wins in this application, so an incomplete game can just be marked as played just like any normal game.
 

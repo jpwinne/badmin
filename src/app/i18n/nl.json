@@ -201,6 +201,7 @@
   "live.joinCoupleAway": "Koppel samenvoegen (bezoekers)",
   "live.logNotPlayed": "{label} kon niet gespeeld worden",
   "live.logInjury": "Blessure {side} {gender} {name} ({ranks})",
+  "live.logInjuryNoGender": "Blessure {side} {name} ({ranks})",
   "live.logReplaced": "{side} {label}: {injured} vervangen door {replacer}",
   "live.logNoReplacer": "{side} {label}: geen vervanger voor {injured}",
   "live.logRearranged": "{side}: resterende {kind} herschikt",

@@ -393,16 +393,20 @@ export class LiveMatchStep {
   /** S8.3.2.1: e.g. 'Injury home team male Koen (8/7)'. */
   private describeInjury(side: TeamSide, playerId: string): Message {
     const player = this.roster(side).find((p) => p.id === playerId);
+    const mixed = this.competitionType() === 'mixed';
     const ranks = player
-      ? [player.singleRanking, player.doubleRanking, player.mixedRanking]
+      ? [player.singleRanking, player.doubleRanking, mixed ? player.mixedRanking : null]
           .filter((r) => r != null)
           .join('/')
       : '';
+    const params = { side: sideWordLower(side), name: player?.name ?? '?', ranks };
+    // Gender and mixed ranking are only relevant in a mixed competition.
+    if (!mixed) {
+      return msg('live.logInjuryNoGender', params);
+    }
     return msg('live.logInjury', {
-      side: sideWordLower(side),
+      ...params,
       gender: msg(player?.gender === 'female' ? 'gender.female' : 'gender.male'),
-      name: player?.name ?? '?',
-      ranks,
     });
   }
 
