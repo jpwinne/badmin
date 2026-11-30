@@ -57,9 +57,6 @@ const TYPE_ICON: Record<CompetitionType, 'male' | 'female' | 'mixed'> = {
 /** S1.2: the last search text, so the user's own club is found again next time. */
 const FILTER_STORAGE_KEY = 'badmin-import-filter';
 
-/** From this many encounters on, a search box is shown above the list. */
-const FILTER_FROM = 8;
-
 /**
  * S1.1 / S1.2: popup to find team matches, either today's matches from
  * badman.app or pasted (or file) competition JSON, list them and import
@@ -117,12 +114,9 @@ export class ImportDialog {
     })),
   );
 
-  readonly showFilter = computed(() => this.rows().length >= FILTER_FROM);
-
   /** The rows matching the search text; the selected row always stays visible. */
   readonly visibleRows = computed<EncounterRow[]>(() => {
     const encounters = this.data()?.encounters ?? [];
-    if (!this.showFilter()) return this.rows();
     return this.rows().filter(
       (row, i) =>
         row.id === this.selectedId() || encounterMatchesFilter(encounters[i], this.filter()),

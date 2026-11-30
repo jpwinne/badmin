@@ -47,15 +47,13 @@
         @if (data()!.unsupported) {
           <p class="hint-text">{{ 'import.unsupported' | t: { count: data()!.unsupported } }}</p>
         }
-        @if (showFilter()) {
-          <input
-            type="search"
-            class="filter-input"
-            [placeholder]="'import.filter' | t"
-            [value]="filter()"
-            (input)="setFilter($any($event.target).value)"
-          />
-        }
+        <input
+          type="search"
+          class="filter-input"
+          [placeholder]="'import.filter' | t"
+          [value]="filter()"
+          (input)="setFilter($any($event.target).value)"
+        />
         <ul class="encounter-list">
           @for (row of visibleRows(); track row.id) {
             <li>
