@@ -67,7 +67,11 @@ const EVENT_TYPE: Record<CompetitionType, string> = { men: 'M', women: 'F', mixe
  * through the competitions of the season, their sub-events of that type and
  * their draws; the parser finds the encounters at any depth.
  */
-export function dayEncountersRequest(day: Date, type: CompetitionType): GraphQlRequest {
+export function dayEncountersRequest(
+  day: Date,
+  type: CompetitionType,
+  competitionIds: string[] = [],
+): GraphQlRequest {
   const { from, to } = localDayRange(day);
   return {
     operationName: 'DayEncounters',
@@ -86,7 +90,7 @@ export function dayEncountersRequest(day: Date, type: CompetitionType): GraphQlR
   }
 }`,
     variables: {
-      events: { season: seasonOf(day) },
+      events: { season: seasonOf(day), ...(competitionIds.length ? { id: competitionIds } : {}) },
       subEvents: { eventType: EVENT_TYPE[type] },
       encounters: { date: { $and: [{ $gte: from }, { $lte: to }] } },
     },
@@ -174,6 +178,55 @@ export function encounterRequest(encounterId: string): GraphQlRequest {
     query: encountersQuery('Encounter'),
     variables: { where: { id: encounterId }, take: 1 },
   };
+}
+
+export interface CompetitionOption {
+  id: string;
+  name: string;
+}
+
+export function competitionYearsRequest(): GraphQlRequest {
+  return {
+    operationName: 'GetCompetitionYears',
+    query: `query GetCompetitionYears {
+  eventCompetitionSeasons
+}`,
+    variables: {},
+  };
+}
+
+/** The newest season of the `eventCompetitionSeasons` answer (listed newest first). */
+export function latestSeasonOf(data: unknown): number | null {
+  const seasons = (data as { eventCompetitionSeasons?: unknown })?.eventCompetitionSeasons;
+  if (!Array.isArray(seasons)) return null;
+  const years = seasons.filter((s): s is number => typeof s === 'number');
+  return years.length ? Math.max(...years) : null;
+}
+
+export function competitionsRequest(season: number): GraphQlRequest {
+  return {
+    operationName: 'Competitions',
+    query: `query Competitions($where: JSONObject, $take: Int, $skip: Int, $order: [SortOrderType!]) {
+  eventCompetitions(where: $where, order: $order, take: $take, skip: $skip) {
+    rows { id name official }
+  }
+}`,
+    variables: {
+      where: { season },
+      order: [{ direction: 'asc', field: 'name' }],
+      take: MAX_ROWS,
+      skip: 0,
+    },
+  };
+}
+
+/** The official competitions (id and name) of an `eventCompetitions` answer. */
+export function officialCompetitionsOf(data: unknown): CompetitionOption[] {
+  const rows = (data as { eventCompetitions?: { rows?: unknown } })?.eventCompetitions?.rows;
+  if (!Array.isArray(rows)) return [];
+  return rows
+    .filter((r) => r?.official === true && r.id != null && typeof r.name === 'string')
+    .map((r) => ({ id: String(r.id), name: r.name as string }));
 }
 
 /** S1.2: sends the request; resolves with the response's `data`, rejects on any failure. */

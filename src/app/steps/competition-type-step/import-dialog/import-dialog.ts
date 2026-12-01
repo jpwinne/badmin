@@ -32,6 +32,7 @@ import {
   ImportPlan,
 } from '../../../services/import-plan';
 import { GameLeader } from '../../../services/game-leaders';
+import { CompetitionSelectionService } from '../../../services/competition-selection.service';
 import { MatchDayService } from '../../../services/match-day.service';
 import { GenderIcon } from '../../../shared/gender-icon/gender-icon';
 
@@ -70,6 +71,7 @@ const FILTER_STORAGE_KEY = 'badmin-import-filter';
 })
 export class ImportDialog {
   private readonly matchDay = inject(MatchDayService);
+  private readonly competitions = inject(CompetitionSelectionService);
   /** S1.8: the matches of this day are loaded from badman.app. */
   readonly dayText = this.matchDay.dayText;
   readonly open = input(false);
@@ -200,15 +202,19 @@ export class ImportDialog {
     const generation = this.generation;
     this.loadingDay.set(true);
     try {
+      const selection = this.competitions.selection();
+      const competitionIds = selection.all ? [] : selection.ids;
       const request = leader
         ? leaderDayEncountersRequest(this.matchDay.day(), leader.id)
-        : dayEncountersRequest(this.matchDay.day(), type!);
+        : dayEncountersRequest(this.matchDay.day(), type!, competitionIds);
       const answer = await fetchBadman(request);
       if (generation !== this.generation) return;
       const parsed = parseCompetitionData(answer);
       // S1.5: with a game leader, all his/her matches are listed, whatever the chosen type.
+      const inChosenCompetitions = (e: ImportedEncounter) =>
+        !competitionIds.length || (e.eventId !== null && competitionIds.includes(e.eventId));
       const encounters = leader
-        ? parsed.encounters
+        ? parsed.encounters.filter(inChosenCompetitions)
         : parsed.encounters.filter((e) => competitionTypeOf(e) === type);
       const data = { ...parsed, encounters };
       this.data.set(data);

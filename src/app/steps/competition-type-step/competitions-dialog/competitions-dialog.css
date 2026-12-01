@@ -1,0 +1,24 @@
+.competitions-dialog {
+  max-width: 560px;
+}
+
+.competition-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.competition-option {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0.3rem;
+  cursor: pointer;
+}
+
+.select-all {
+  font-weight: 600;
+  border-bottom: 1px solid #e0e3e7;
+}

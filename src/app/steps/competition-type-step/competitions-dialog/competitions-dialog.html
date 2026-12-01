@@ -1,0 +1,59 @@
+@if (open()) {
+  <div class="dialog-backdrop" (click)="cancel()">
+    <div
+      class="dialog competitions-dialog"
+      (click)="$event.stopPropagation()"
+      role="dialog"
+      aria-modal="true"
+    >
+      <h3>{{ 'competitions.title' | t }}</h3>
+      @if (loading()) {
+        <p class="hint-text">{{ 'competitions.loading' | t }}</p>
+      }
+
+      @if (options().length) {
+        <label class="competition-option select-all">
+          <input type="checkbox" [checked]="allChecked()" (change)="toggleAll()" />
+          <span>{{ 'competitions.selectAll' | t }}</span>
+        </label>
+        <ul class="competition-list">
+          @for (option of options(); track option.id) {
+            <li>
+              <label class="competition-option">
+                <input
+                  type="checkbox"
+                  [checked]="checked().has(option.id)"
+                  (change)="toggle(option.id)"
+                />
+                <span>{{ option.name }}</span>
+              </label>
+            </li>
+          }
+        </ul>
+      }
+
+      @if (errorMessage()) {
+        <p class="error-text">{{ errorMessage()! | t }}</p>
+      }
+
+      <div class="dialog-actions">
+        @if (errorMessage() && !loading()) {
+          <button type="button" class="btn btn-secondary" (click)="load()">
+            {{ 'import.retry' | t }}
+          </button>
+        }
+        <button type="button" class="btn btn-secondary" (click)="cancel()">
+          {{ 'common.cancel' | t }}
+        </button>
+        <button
+          type="button"
+          class="btn btn-primary"
+          [disabled]="!checked().size"
+          (click)="confirm()"
+        >
+          {{ 'competitions.confirm' | t }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

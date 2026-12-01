@@ -48,6 +48,20 @@
       (change)="setDay($any($event.target).value)"
     />
   </label>
+  <div class="leader-row">
+    <span class="leader-label">{{ 's1.competitions' | t }}</span>
+    <span class="leader-name">
+      {{
+        competitionSelection().all
+          ? ('s1.competitionsAll' | t)
+          : (competitionNames() ??
+            ('s1.competitionsSelected' | t: { count: competitionSelection().ids.length }))
+      }}
+    </span>
+    <button type="button" class="btn btn-secondary btn-small" (click)="competitionsDialogOpen.set(true)">
+      {{ 's1.gameLeaderChoose' | t }}
+    </button>
+  </div>
   <!-- S1.5: the game leader limits the badman import to his/her matches -->
   <div class="leader-row">
     <span class="leader-label">{{ 's1.gameLeader' | t }}</span>
@@ -161,6 +175,13 @@
   [open]="leaderDialogOpen()"
   (chosen)="chooseGameLeader($event)"
   (cancelled)="leaderDialogOpen.set(false)"
+/>
+
+<app-competitions-dialog
+  [open]="competitionsDialogOpen()"
+  [selected]="competitionSelection().ids"
+  (confirmed)="chooseCompetitions($event)"
+  (cancelled)="competitionsDialogOpen.set(false)"
 />
 
 <app-confirm-dialog

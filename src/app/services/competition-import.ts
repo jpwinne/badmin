@@ -56,6 +56,8 @@ export interface ImportedEncounter {
   drawName: string | null;
   /** The competition, e.g. "PBO Competitie 2026-2027". */
   eventName: string | null;
+  /** The id of that competition, to filter on the chosen competitions. */
+  eventId: string | null;
   competitionType: CompetitionType | null;
   home: ImportedTeam;
   away: ImportedTeam;
@@ -420,6 +422,7 @@ function parseEncounter(raw: Obj, index: number): ImportedEncounter {
     date: str(raw, 'date', 'startDate', 'playedAt'),
     drawName: str(obj(raw, 'drawCompetition', 'draw'), 'name'),
     eventName: str(findObject(raw, 'eventCompetition', 'event'), 'name'),
+    eventId: str(findObject(raw, 'eventCompetition', 'event'), 'id'),
     competitionType: encounterType(raw, home, away),
     home: parseTeam(home),
     away: parseTeam(away),

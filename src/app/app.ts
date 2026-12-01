@@ -110,6 +110,10 @@ export class App {
     this.i18n.setLanguage(language);
   }
 
+  goHome(): void {
+    this.matchState.goToStep(1);
+  }
+
   backToMatch(): void {
     this.matchState.goToStep(9);
   }

@@ -20,8 +20,18 @@ describe('App', () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h1')?.textContent).toContain('Badmin');
+    expect(compiled.querySelector('.home-button svg')).toBeTruthy();
     expect(compiled.querySelector('app-competition-type-step')).toBeTruthy();
+  });
+
+  it('home icon returns to S1', async () => {
+    const fixture = TestBed.createComponent(App);
+    const matchState = TestBed.inject(MatchStateService);
+    matchState.goToStep(2);
+    await fixture.whenStable();
+    (fixture.nativeElement.querySelector('.home-button') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(matchState.step()).toBe(1);
   });
 
   describe('Android back button', () => {

@@ -1,5 +1,15 @@
 <header class="app-header">
-  <h1>Badmin</h1>
+  <button
+    type="button"
+    class="home-button"
+    [attr.aria-label]="'app.home' | t"
+    [title]="'app.home' | t"
+    (click)="goHome()"
+  >
+    <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true">
+      <path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z" />
+    </svg>
+  </button>
   <div class="header-actions">
     @if (canSwitchGame()) {
       <!-- S1.7: the game leader follows several matches: switch between them -->

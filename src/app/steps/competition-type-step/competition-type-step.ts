@@ -15,6 +15,11 @@ import { GenderIcon } from '../../shared/gender-icon/gender-icon';
 import { TranslationKey } from '../../i18n/message';
 import { GameLeaderDialog } from './game-leader-dialog/game-leader-dialog';
 import { ImportDialog } from './import-dialog/import-dialog';
+import { CompetitionsDialog } from './competitions-dialog/competitions-dialog';
+import {
+  CompetitionSelection,
+  CompetitionSelectionService,
+} from '../../services/competition-selection.service';
 
 const TYPE_ICON: Record<CompetitionType, 'male' | 'female' | 'mixed'> = {
   men: 'male',
@@ -28,7 +33,7 @@ const TYPE_ICON: Record<CompetitionType, 'male' | 'female' | 'mixed'> = {
  * or of the chosen game leader).
  */
 @Component({
-  imports: [GenderIcon, ConfirmDialog, ImportDialog, GameLeaderDialog, TranslatePipe],
+  imports: [GenderIcon, ConfirmDialog, ImportDialog, GameLeaderDialog, CompetitionsDialog, TranslatePipe],
   selector: 'app-competition-type-step',
   styleUrl: './competition-type-step.css',
   templateUrl: './competition-type-step.html',
@@ -51,6 +56,21 @@ export class CompetitionTypeStep {
   /** S1.5: the chosen game leader (remembered between match days). */
   readonly gameLeader = this.gameLeaders.leader;
   readonly leaderDialogOpen = signal(false);
+  readonly competitionsDialogOpen = signal(false);
+  private readonly competitions = inject(CompetitionSelectionService);
+  readonly competitionSelection = this.competitions.selection;
+  /** The names when at most 2 competitions are chosen (and known), else null: show the count. */
+  readonly competitionNames = computed(() => {
+    const { ids, names } = this.competitionSelection();
+    return ids.length > 0 && ids.length <= 2 && names.length === ids.length
+      ? names.map((n) => n.replace(/\s*\d{4}-\d{4}$/, '')).join(', ')
+      : null;
+  });
+
+  chooseCompetitions(selection: CompetitionSelection): void {
+    this.competitions.set(selection);
+    this.competitionsDialogOpen.set(false);
+  }
   /** S1.2: badman.app is only asked for one type (or, S1.5, one leader), never everything. */
   readonly canImportBadman = computed(() => !!this.competitionType() || !!this.gameLeader());
 
