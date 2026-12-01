@@ -29,7 +29,7 @@ import {
 import { applyAction } from '../../services/live-replay';
 import { MatchStateService } from '../../services/match-state.service';
 import { scoreText } from '../../services/match-scores';
-import { proposePlayOrderShortMsg } from '../../services/play-order';
+import { proposePlayOrderOfRows } from '../../services/play-order';
 import { AddInjuryDialog } from './add-injury-dialog/add-injury-dialog';
 import { JoinCoupleDialog, JoinCoupleOption } from './join-couple-dialog/join-couple-dialog';
 import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
@@ -156,7 +156,19 @@ export class LiveMatchStep {
   readonly outOfOrderPlay = signal<{ ref: MatchSlotRef; message: Message } | null>(null);
 
   proposedPlayOrderMsg(): Message {
-    return proposePlayOrderShortMsg(this.competitionType(), this.homeTeam(), this.awayTeam());
+    // Built from the frozen start: it holds the S6.1 correction only where the match was
+    // started in the app; imported line-ups are what really was (or will be) played.
+    const type = this.competitionType();
+    const rows = this.live().start.map((m) => ({
+      ref: { category: m.category, index: m.index },
+      label: labelFor(m, type),
+      home: [],
+      away: [],
+      homeIds: m.home.flatMap((p) => (p.originalId ? [p.originalId] : [])),
+      awayIds: m.away.flatMap((p) => (p.originalId ? [p.originalId] : [])),
+    }));
+    const order = proposePlayOrderOfRows(type, rows).map((r) => r.label);
+    return msg('order.proposed', { order: order.join(' ') });
   }
 
   back(): void {

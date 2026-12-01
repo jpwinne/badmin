@@ -18,7 +18,14 @@ export function proposePlayOrder(
   home: TeamState,
   away: TeamState,
 ): MatchRow[] {
-  const rows = buildMatchRows(competitionType, home, away);
+  return proposePlayOrderOfRows(competitionType, buildMatchRows(competitionType, home, away));
+}
+
+/** S7 / S8: the same proposal for ready-made rows (e.g. the frozen live start). */
+export function proposePlayOrderOfRows(
+  competitionType: CompetitionType | null,
+  rows: MatchRow[],
+): MatchRow[] {
   return splitIntoBlocks(competitionType, rows).flatMap(reorderBlockForParallelPlay);
 }
 
