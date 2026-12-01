@@ -35,7 +35,7 @@
 
 <app-switch-game-dialog [open]="switchOpen()" (closed)="switchOpen.set(false)" />
 
-<main class="main">
+<main class="main" [class.main--match-screens]="step() >= 6">
   @if (showRefresh()) {
     <div class="score-bar">
       <!-- S1.4: new scores and played matches from badman.app; other actions stay -->

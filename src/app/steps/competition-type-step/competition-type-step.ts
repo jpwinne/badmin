@@ -63,7 +63,9 @@ export class CompetitionTypeStep {
   readonly competitionNames = computed(() => {
     const { ids, names } = this.competitionSelection();
     return ids.length > 0 && ids.length <= 2 && names.length === ids.length
-      ? names.map((n) => n.replace(/\s*\d{4}-\d{4}$/, '')).join(', ')
+      ? names
+          .map((n) => n.replace(/\s*\d{4}-\d{4}$/, '').replace(/\s*competitie\b\s*/gi, ' ').trim())
+          .join(', ')
       : null;
   });
 

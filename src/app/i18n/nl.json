@@ -11,7 +11,7 @@
   "common.maleOption": "-- man --",
   "common.femaleOption": "-- vrouw --",
   "common.optional": "(optioneel)",
-  "common.vs": "TEGEN",
+  "common.vs": "-",
   "common.edit": "Bewerken",
   "common.remove": "Verwijderen",
   "common.undo": "Ongedaan maken",
@@ -190,7 +190,7 @@
   "verify.rearranged": "De {prefix}-wedstrijden van de bezoekers herschikt om identieke wedstrijden te vermijden.",
 
   "overview.title": "S6. Wedstrijden",
-  "overview.fix": "Identieke wedstrijden herstellen",
+  "overview.fix": "Identieke wedstrijden vermijden",
   "overview.proposeOrder": "Speelvolgorde voorstellen",
 
   "corrected.title": "S6.2. Gecorrigeerde ontmoeting",

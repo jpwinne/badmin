@@ -11,7 +11,7 @@
   "common.maleOption": "-- male --",
   "common.femaleOption": "-- female --",
   "common.optional": "(optional)",
-  "common.vs": "VS",
+  "common.vs": "-",
   "common.edit": "Edit",
   "common.remove": "Remove",
   "common.undo": "Undo",

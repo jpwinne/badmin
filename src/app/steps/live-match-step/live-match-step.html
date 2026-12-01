@@ -1,8 +1,10 @@
 <div class="card">
-  <h2>{{ 'live.title' | t }}</h2>
+  <h2>
+    {{ homeTeam().name | teamName: 'home' }} -
+    {{ awayTeam().name | teamName: 'away' }}
+  </h2>
   <p class="hint-text">
-    {{ homeTeam().name | teamName: 'home' }} {{ 'common.vs' | t }}
-    {{ awayTeam().name | teamName: 'away' }} - {{ proposedPlayOrderMsg() | t }}
+    {{ proposedPlayOrderMsg() | t }}
   </p>
 
   <div class="top-actions">

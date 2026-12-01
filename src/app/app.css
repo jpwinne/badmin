@@ -24,7 +24,12 @@
 .main {
   max-width: 720px;
   margin: 0 auto;
-  padding: 0.75rem;
+  padding: 0.375rem 0.75rem;
+}
+
+.main--match-screens {
+  padding-left: 0.375rem;
+  padding-right: 0.375rem;
 }
 
 .match-in-play-banner {
