@@ -37,7 +37,7 @@
   </div>
 
   <!-- S1.2 today's match from badman.app (needs the type: it limits the download), S1.1 JSON -->
-  <p class="hint-text import-title">{{ 's1.importOr' | t }}</p>
+
   <!-- S1.8: the day whose matches are loaded from badman.app; today when the app is loaded -->
   <label class="day-row">
     <span class="leader-label">{{ 's1.matchDay' | t }}</span>
@@ -58,7 +58,11 @@
             ('s1.competitionsSelected' | t: { count: competitionSelection().ids.length }))
       }}
     </span>
-    <button type="button" class="btn btn-secondary btn-small" (click)="competitionsDialogOpen.set(true)">
+    <button
+      type="button"
+      class="btn btn-secondary btn-small"
+      (click)="competitionsDialogOpen.set(true)"
+    >
       {{ 's1.gameLeaderChoose' | t }}
     </button>
   </div>
@@ -131,10 +135,12 @@
       >
         {{ 's1.importBadman' | t }}
       </button>
+      @if (false) {
+        <button type="button" class="btn btn-secondary" (click)="openImport('json')">
+          {{ 's1.import' | t }}
+        </button>
+      }
     }
-    <button type="button" class="btn btn-secondary" (click)="openImport('json')">
-      {{ 's1.import' | t }}
-    </button>
   </div>
   @if (gameLeader()) {
     @if (openReplacesCurrent()) {
@@ -143,21 +149,24 @@
     @if (openError(); as error) {
       <p class="error-text">{{ error | t }}</p>
     }
-    <p class="hint-text">{{ 's1.gameLeaderHint' | t }}</p>
   } @else if (!competitionType()) {
     <p class="hint-text">{{ 's1.badmanNeedsType' | t }}</p>
   }
 
   <div class="step-actions">
-    <span></span>
-    <button
-      type="button"
-      class="btn btn-primary"
-      [disabled]="!competitionType()"
-      (click)="continue()"
-    >
-      {{ 's1.continue' | t }}
+    <button type="button" class="btn btn-secondary" (click)="resetSearch()">
+      {{ 's1.resetSearch' | t }}
     </button>
+    @if (!gameLeader()) {
+      <button
+        type="button"
+        class="btn btn-primary"
+        [disabled]="!competitionType()"
+        (click)="continue()"
+      >
+        {{ 's1.continue' | t }}
+      </button>
+    }
   </div>
 </div>
 

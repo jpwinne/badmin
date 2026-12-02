@@ -54,11 +54,12 @@
   "app.eraseConfirm": "Change and erase",
   "app.eraseCancel": "Keep match play",
 
-  "s1.title": "S1. Select competition type",
+  "s1.title": "1. Select competition type",
   "s1.men": "Men",
   "s1.women": "Women",
   "s1.mixed": "Mixed",
   "s1.continue": "Continue",
+  "s1.resetSearch": "Reset",
   "s1.changeTitle": "Change competition type?",
   "s1.changeMessage": "Changing the competition type will clear both teams' players and match setups. Continue?",
   "s1.changeConfirm": "Yes, change",
@@ -189,18 +190,18 @@
   "verify.switched": "Switched {first} and {second} of the away team to avoid identical matches.",
   "verify.rearranged": "Rearranged the away team's {prefix} matches to avoid identical matches.",
 
-  "overview.title": "S6. Matches",
+  "overview.title": "6. Matches",
   "overview.fix": "Fix identical matches",
   "overview.proposeOrder": "Propose Order",
 
-  "corrected.title": "S6.2. Corrected match",
+  "corrected.title": "6.2. Corrected match",
   "corrected.start": "Start match",
 
-  "order.title": "S7. Proposed play order",
+  "order.title": "7. Proposed play order",
   "order.begin": "Begin play",
   "order.proposed": "Proposed play order: {order}",
 
-  "live.title": "S8. Play the matches",
+  "live.title": "8. Play the matches",
   "live.addInjury": "Add injury",
   "live.undoLast": "Undo last action",
   "live.noReplacer": "no replacer",

@@ -110,6 +110,7 @@ export class CompetitionTypeStep {
     }));
   });
   private pendingType: CompetitionType | null = null;
+  private pendingReset = false;
 
   select(type: CompetitionType): void {
     if (this.competitionType() === type) {
@@ -117,6 +118,7 @@ export class CompetitionTypeStep {
     }
     if (this.hasExistingTeamData()) {
       this.pendingType = type;
+      this.pendingReset = false;
       this.confirmChangeOpen.set(true);
     } else {
       this.matchState.setCompetitionType(type);
@@ -124,15 +126,19 @@ export class CompetitionTypeStep {
   }
 
   confirmChange(): void {
-    if (this.pendingType) {
+    if (this.pendingReset) {
+      this.matchState.setCompetitionType(null);
+    } else if (this.pendingType) {
       this.matchState.setCompetitionType(this.pendingType);
     }
     this.pendingType = null;
+    this.pendingReset = false;
     this.confirmChangeOpen.set(false);
   }
 
   cancelChange(): void {
     this.pendingType = null;
+    this.pendingReset = false;
     this.confirmChangeOpen.set(false);
   }
 
@@ -175,6 +181,22 @@ export class CompetitionTypeStep {
   onImported(plan: ImportPlan): void {
     this.importOpen.set(false);
     this.matchSwitch.importPlan(plan);
+  }
+
+  /** Back to the default search: no type, today, the default competitions and no game leader. */
+  resetSearch(): void {
+    this.chosenMatchId.set(null);
+    this.matchDay.resetToToday();
+    this.competitions.resetToDefault();
+    this.gameLeaders.set(null);
+    if (!this.competitionType()) return;
+    // Clearing the type erases the rosters: ask first when there are any.
+    if (this.hasExistingTeamData()) {
+      this.pendingReset = true;
+      this.confirmChangeOpen.set(true);
+    } else {
+      this.matchState.setCompetitionType(null);
+    }
   }
 
   continue(): void {

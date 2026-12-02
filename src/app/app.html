@@ -27,9 +27,11 @@
         <option [value]="l.code" [selected]="l.code === language()">{{ l.name }}</option>
       }
     </select>
-    <button type="button" class="btn btn-danger" (click)="openResetConfirm()">
-      {{ 'app.resetAll' | t }}
-    </button>
+    @if (step() === 1) {
+      <button type="button" class="btn btn-danger" (click)="openResetConfirm()">
+        {{ 'app.resetAll' | t }}
+      </button>
+    }
   </div>
 </header>
 

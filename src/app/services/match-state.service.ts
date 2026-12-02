@@ -195,8 +195,8 @@ export class MatchStateService {
 
   // ----- S1: competition type -----------------------------------------
 
-  /** Selecting a different competition type clears both rosters/setups (S1). */
-  setCompetitionType(type: CompetitionType): void {
+  /** Selecting a different competition type (or none, null) clears both rosters/setups (S1). */
+  setCompetitionType(type: CompetitionType | null): void {
     this.guardSetupChange(() =>
       this.stateSignal.update((s) => {
         if (s.competitionType === type) {

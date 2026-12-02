@@ -36,6 +36,12 @@ export class MatchDayService {
     if (day) this.daySignal.set(day);
   }
 
+  /** Back to today, whatever day was picked. */
+  resetToToday(now: Date = new Date()): void {
+    this.startedOn = dayKey(now);
+    this.daySignal.set(dayOf(now));
+  }
+
   /** Back to today when the calendar day changed since the app was loaded. */
   resetIfNewDay(now: Date = new Date()): void {
     if (dayKey(now) === this.startedOn) return;

@@ -53,6 +53,17 @@ export class CompetitionSelectionService {
     }
   }
 
+  /** Back to the default competitions; nothing stays stored. */
+  resetToDefault(): void {
+    this.selectionSignal.set({ all: false, ids: DEFAULT_COMPETITION_IDS, names: [] });
+    try {
+      localStorage.removeItem(COMPETITIONS_KEY);
+    } catch {
+      // Blocked storage: the in-memory default still applies.
+    }
+    void this.resolveNames();
+  }
+
   set(selection: CompetitionSelection): void {
     this.selectionSignal.set(selection);
     try {

@@ -54,11 +54,12 @@
   "app.eraseConfirm": "Wijzigen en wissen",
   "app.eraseCancel": "Wedstrijdverloop behouden",
 
-  "s1.title": "S1. Kies het type competitie",
+  "s1.title": "1. Kies het type competitie",
   "s1.men": "Heren",
   "s1.women": "Dames",
   "s1.mixed": "Gemengd",
   "s1.continue": "Verder",
+  "s1.resetSearch": "Herbeginnen",
   "s1.changeTitle": "Type competitie wijzigen?",
   "s1.changeMessage": "Als je het type competitie wijzigt, worden de spelers en wedstrijdindelingen van beide ploegen gewist. Doorgaan?",
   "s1.changeConfirm": "Ja, wijzigen",
@@ -189,18 +190,18 @@
   "verify.switched": "{first} en {second} van de bezoekers omgewisseld om identieke wedstrijden te vermijden.",
   "verify.rearranged": "De {prefix}-wedstrijden van de bezoekers herschikt om identieke wedstrijden te vermijden.",
 
-  "overview.title": "S6. Wedstrijden",
+  "overview.title": "6. Wedstrijden",
   "overview.fix": "Identieke wedstrijden vermijden",
   "overview.proposeOrder": "Speelvolgorde voorstellen",
 
-  "corrected.title": "S6.2. Gecorrigeerde ontmoeting",
+  "corrected.title": "6.2. Gecorrigeerde ontmoeting",
   "corrected.start": "Ontmoeting starten",
 
-  "order.title": "S7. Voorgestelde speelvolgorde",
+  "order.title": "7. Voorgestelde speelvolgorde",
   "order.begin": "Beginnen met spelen",
   "order.proposed": "Voorgestelde speelvolgorde: {order}",
 
-  "live.title": "S8. Speel de wedstrijden",
+  "live.title": "8. Speel de wedstrijden",
   "live.addInjury": "Blessure toevoegen",
   "live.undoLast": "Laatste actie ongedaan maken",
   "live.noReplacer": "geen vervanger",
