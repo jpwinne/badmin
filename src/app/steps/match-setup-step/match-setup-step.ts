@@ -30,7 +30,7 @@ export class MatchSetupStep {
   private readonly matchState = inject(MatchStateService);
 
   readonly side = input.required<TeamSide>();
-  readonly stepLabel = computed(() => (this.side() === 'home' ? 'S3' : 'S5'));
+  readonly stepLabel = computed(() => (this.side() === 'home' ? '3' : '5'));
 
   readonly competitionType = this.matchState.competitionType;
   readonly team = computed(() =>

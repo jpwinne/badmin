@@ -70,14 +70,20 @@
   <div class="leader-row">
     <span class="leader-label">{{ 's1.gameLeader' | t }}</span>
     <span class="leader-name">{{ gameLeader()?.name ?? ('s1.gameLeaderNone' | t) }}</span>
+    @if (gameLeader()) {
+      <button
+        type="button"
+        class="clear-button"
+        [attr.aria-label]="'s1.gameLeaderClear' | t"
+        [title]="'s1.gameLeaderClear' | t"
+        (click)="chooseGameLeader(null)"
+      >
+        ✕
+      </button>
+    }
     <button type="button" class="btn btn-secondary btn-small" (click)="leaderDialogOpen.set(true)">
       {{ (gameLeader() ? 's1.gameLeaderChange' : 's1.gameLeaderChoose') | t }}
     </button>
-    @if (gameLeader()) {
-      <button type="button" class="btn btn-secondary btn-small" (click)="chooseGameLeader(null)">
-        {{ 's1.gameLeaderClear' | t }}
-      </button>
-    }
   </div>
   @if (gameLeader(); as leader) {
     <!-- S1.5: all of today's matches of the leader (whatever the type), the first one chosen -->
@@ -129,7 +135,7 @@
     } @else {
       <button
         type="button"
-        class="btn btn-secondary"
+        class="btn btn-primary"
         [disabled]="!canImportBadman()"
         (click)="openImport('badman')"
       >
@@ -160,7 +166,7 @@
     @if (!gameLeader()) {
       <button
         type="button"
-        class="btn btn-primary"
+        class="btn btn-secondary"
         [disabled]="!competitionType()"
         (click)="continue()"
       >
