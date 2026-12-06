@@ -148,10 +148,14 @@ LiveSnapshot (derived, never stored) { matches, injuries, playedOrder, joinedCat
 - `setReplacement` overwrites the last action if it was a replace of the same position, so
   changing a dropdown does not stack undo steps.
 - Rearrange warnings come from `needsRearrange(snapshot, side, category)` in `live-match.ts`:
+  - all categories: an open gap (`isOpenGap`: injured, no replacer) in a match that still has a
+    more complete unplayed match below it (`hasGapToMoveDown`). The rearrange moves the incomplete
+    match down (as if ranked 37) and clears `injuredId`, which makes the "no replacer" final. A
+    gap that is already in the last unplayed match needs no rearrange (its dropdown stays);
   - singles: an injured position with a chosen replacer;
   - doubles: a couple fully replaced (two replacers), or a join happened;
   - mixed: a couple fully replaced (two replacers).
-  - Never when no replacer is chosen: the game is then played forfaited.
+  - One replaced member of a couple never needs a rearrange.
 
   Only `rearrangeableCategories(type)` can get a warning; the single-slot HD and DD of a mixed
   competition never do. The warning is shown just above the **first remaining match of its
@@ -227,7 +231,7 @@ LiveSnapshot (derived, never stored) { matches, injuries, playedOrder, joinedCat
 - **Replacer eligibility**: `computeReplacerOptions` in `live-match.ts`. **Dropdown order**
   (setup and replacers): `sortByRankThenName` in `ranking-rules.ts`. Replacer tests are in
   `describe('computeReplacerOptions'…)` in `live-match.spec.ts`.
-- **When a rearrange is required**: `needsRearrange` / `isCoupleFullyChanged` in `live-match.ts`.
+- **When a rearrange is required**: `needsRearrange` / `hasGapToMoveDown` / `isCoupleFullyChanged` in `live-match.ts`.
 - **What a rearrange or join does**: `applyRearrange` / `applyJoinCouple` in `live-replay.ts`.
 - **New live action type**, in this order:
   1. Add it to the `LiveAction` union in the model.
@@ -254,8 +258,6 @@ LiveSnapshot (derived, never stored) { matches, injuries, playedOrder, joinedCat
 
 ## Known open points (check with the user before changing behaviour)
 
-- Spec S8.3.2.3: no warning and no blocking when no replacer is chosen (the game is simply
-  forfaited), so there is no "Rearrange singles without replacement" button any more.
 - The S8 header's proposed play order is still computed from the static setup, not from the
   remaining live matches.
 - Only the live phase has undo. Setup steps S1–S5 have none, although the spec says "most

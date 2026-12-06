@@ -96,24 +96,45 @@ export function isIncompleteCouple(positions: LivePosition[]): boolean {
 
 /**
  * S8.3.2.2: a couple whose two original members both dropped out and which
- * got two replacers, so the remaining order is affected. Without replacers
- * the couple is simply forfeited, which never forces a rearrange.
+ * got two replacers, so the remaining order is affected.
  * (A single replaced member never triggers a rearrange: ranking is ignored then.)
  */
 export function isCoupleFullyChanged(positions: LivePosition[]): boolean {
-  return (
-    positions.length === 2 && positions.every((p) => p.injuredId && p.playerId)
-  );
+  return positions.length === 2 && positions.every((p) => p.injuredId && p.playerId);
 }
 
 export function joinedKey(side: TeamSide, category: MatchCategory): string {
   return `${side}:${category}`;
 }
 
+/** S8.3.2: an injured position for which no replacer is chosen (yet). */
+export function isOpenGap(position: LivePosition | undefined): boolean {
+  return !!position?.injuredId && !position.playerId;
+}
+
+function filledCount(positions: LivePosition[]): number {
+  return positions.filter((p) => !!p.playerId).length;
+}
+
+/**
+ * S8.3.2.2 / S8.3.2.3: a match with an open gap (no replacer) is followed by
+ * an unplayed match with more players. The incomplete match must then move
+ * down, as if it had a worse ranking than any complete one (e.g. 37).
+ */
+export function hasGapToMoveDown(unplayed: LiveMatch[], side: TeamSide): boolean {
+  return unplayed.some(
+    (m, k) =>
+      m[side].some(isOpenGap) &&
+      unplayed.slice(k + 1).some((later) => filledCount(later[side]) > filledCount(m[side])),
+  );
+}
+
 /**
  * S8.3.2.2 / S8.3.2.3: whether the remaining (unplayed) matches of one
- * category for one side must be rearranged, derived from the replayed state.
- * Only a chosen replacer requires it; without one the game is played forfeited.
+ * category for one side must be rearranged, derived from the replayed state:
+ * - every category: a match without replacer that still has a more complete match below it;
+ * - singles: a chosen replacer;
+ * - doubles / mixed: a fully replaced couple, or joined couples (not mixed).
  */
 export function needsRearrange(
   snapshot: LiveSnapshot,
@@ -123,6 +144,9 @@ export function needsRearrange(
   const unplayed = unplayedMatchesOf(snapshot.matches, category);
   if (unplayed.length === 0) {
     return false;
+  }
+  if (hasGapToMoveDown(unplayed, side)) {
+    return true;
   }
   if (isSinglesCategory(category)) {
     return unplayed.some((m) => !!m[side][0]?.injuredId && !!m[side][0]?.playerId);

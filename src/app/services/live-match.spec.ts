@@ -116,9 +116,17 @@ describe('replayLive: rearrange singles (S8.3.2.3 example)', () => {
     expect(singlesIds(s, 'playerId')).toEqual(['Sylvio', 'Joost', 'Ivan', null]);
   });
 
-  it('flags the singles for rearranging only once a replacer is chosen, until the rearrange is done', () => {
+  it('without replacement, the rearrange fixes the empty last single (no replacer any more)', () => {
+    const s = replayLive(exampleStart(), [injureKoen, rearrangeSingles], ROSTERS);
+    const he4 = s.matches.filter((m) => m.category === 'menSingles')[3];
+    expect(he4.home[0]).toEqual({ originalId: 'Ivan', playerId: null, injuredId: null });
+    expect(needsRearrange(s, 'home', 'menSingles')).toBe(false);
+  });
+
+  it('flags the singles for rearranging without replacer too, until the rearrange is done', () => {
     const injured = replayLive(exampleStart(), [injureKoen], ROSTERS);
-    expect(needsRearrange(injured, 'home', 'menSingles')).toBe(false);
+    expect(needsRearrange(injured, 'home', 'menSingles')).toBe(true);
+    expect(needsRearrange(injured, 'away', 'menSingles')).toBe(false);
     const before = replayLive(exampleStart(), [injureKoen, didierForKoen], ROSTERS);
     expect(needsRearrange(before, 'home', 'menSingles')).toBe(true);
     expect(needsRearrange(before, 'away', 'menSingles')).toBe(false);
@@ -143,14 +151,30 @@ describe('sidesBlockingPlay (S8.3.2.2 / S8.3.2.3)', () => {
     expect(sidesBlockingPlay(after, 'men', 'menSingles')).toEqual([]);
   });
 
-  it('does not block singles when no replacer is chosen (forfeit)', () => {
+  it('blocks singles when no replacer is chosen and a later single still has a player', () => {
     const s = replayLive(exampleStart(), [injureKoen], ROSTERS);
+    expect(sidesBlockingPlay(s, 'men', 'menSingles')).toEqual(['home']);
+  });
+
+  it('does not block when the single without replacer is already the last unplayed one', () => {
+    const injureIvan: LiveAction = { type: 'injury', side: 'home', playerId: 'Ivan' };
+    const s = replayLive(exampleStart(), [injureIvan], ROSTERS);
     expect(sidesBlockingPlay(s, 'men', 'menSingles')).toEqual([]);
   });
 
-  it('does not block doubles when only one member of a couple is missing', () => {
+  it('blocks doubles when a couple misses a member without replacer, not once one is chosen', () => {
     const s = replayLive(exampleStart(), [injureKoen], ROSTERS);
-    expect(sidesBlockingPlay(s, 'men', 'menDoubles')).toEqual([]);
+    expect(sidesBlockingPlay(s, 'men', 'menDoubles')).toEqual(['home']);
+    const didierInHd1: LiveAction = {
+      type: 'replace',
+      side: 'home',
+      category: 'menDoubles',
+      index: 0,
+      position: 1,
+      replacerId: 'Didier',
+    };
+    const replaced = replayLive(exampleStart(), [injureKoen, didierInHd1], ROSTERS);
+    expect(sidesBlockingPlay(replaced, 'men', 'menDoubles')).toEqual([]);
   });
 
   it('never blocks a category that cannot be rearranged (mixed HD / DD)', () => {
@@ -179,6 +203,24 @@ describe('replayLive: doubles (S8.3.2.2)', () => {
       ROSTERS,
     );
     expect(needsRearrange(full, 'home', 'menDoubles')).toBe(true);
+  });
+
+  it('rearranging moves an incomplete couple below the complete ones', () => {
+    const rearrangeDoubles: LiveAction = {
+      type: 'rearrange',
+      side: 'home',
+      category: 'menDoubles',
+    };
+    const s = replayLive(exampleStart(), [injureKoen, rearrangeDoubles], ROSTERS);
+    const doubles = s.matches.filter((m) => m.category === 'menDoubles');
+    expect(doubles.map((m) => m.home.map((p) => p.playerId))).toEqual([
+      ['Joost', 'Ivan'],
+      ['Sylvio', null],
+      [null, null],
+      [null, null],
+    ]);
+    expect(doubles[1].home.every((p) => p.injuredId === null)).toBe(true);
+    expect(needsRearrange(s, 'home', 'menDoubles')).toBe(false);
   });
 
   it('join couple merges two incomplete couples into the better match', () => {

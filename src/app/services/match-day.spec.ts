@@ -45,17 +45,17 @@ describe('S1.8 MatchDayService', () => {
   });
 
   it('takes the day of the date picker, and ignores an empty value', () => {
-    matchDay.setFromKey('2026-12-06');
-    expect(dayKey(matchDay.day())).toBe('2026-12-06');
+    matchDay.setFromKey('2020-03-15');
+    expect(dayKey(matchDay.day())).toBe('2020-03-15');
     expect(matchDay.isToday()).toBe(false);
     matchDay.setFromKey('');
-    expect(dayKey(matchDay.day())).toBe('2026-12-06');
+    expect(dayKey(matchDay.day())).toBe('2020-03-15');
   });
 
   it('goes back to today when the app is shown again on a later day', () => {
-    matchDay.setFromKey('2026-12-06');
+    matchDay.setFromKey('2020-03-15');
     matchDay.resetIfNewDay(new Date()); // still the day the app was loaded: keep the choice
-    expect(dayKey(matchDay.day())).toBe('2026-12-06');
+    expect(dayKey(matchDay.day())).toBe('2020-03-15');
 
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
