@@ -1,0 +1,55 @@
+<div class="card">
+  <h2>{{ 'future.title' | t }}</h2>
+  <p class="hint-text">
+    {{ homeTeam().name | teamName: 'home' }} {{ 'common.vs' | t }}
+    {{ awayTeam().name | teamName: 'away' }}
+    @if (startText()) {
+      <br />{{ 'future.start' | t: { time: startText() } }}
+    }
+  </p>
+
+  <div class="explanation-box">
+    <p>{{ 'future.hidden' | t }}</p>
+  </div>
+
+  @if (rows().length) {
+    <p>{{ 'future.tableHint' | t }}</p>
+    <table class="parallel-table">
+      <thead>
+        <tr>
+          <th scope="col">{{ 'future.parallel' | t }}</th>
+          <th scope="col">
+            {{ 'future.possibleFor' | t: { team: (homeTeam().name | teamName: 'home') } }}
+          </th>
+          <th scope="col">
+            {{ 'future.possibleFor' | t: { team: (awayTeam().name | teamName: 'away') } }}
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.first + row.second) {
+          <tr>
+            <th scope="row">{{ row.first }} &amp; {{ row.second }}</th>
+            <td [class]="'verdict verdict--' + row.home" [title]="verdictText[row.home] | t">
+              {{ row.home === 'yes' ? '✓' : row.home === 'no' ? '✗' : '?' }}
+            </td>
+            <td [class]="'verdict verdict--' + row.away" [title]="verdictText[row.away] | t">
+              {{ row.away === 'yes' ? '✓' : row.away === 'no' ? '✗' : '?' }}
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    <p class="hint-text legend">
+      ✓ {{ 'future.yes' | t }} · ✗ {{ 'future.no' | t }} · ? {{ 'future.unknown' | t }}
+    </p>
+  } @else if (isMixed()) {
+    <p>{{ 'future.noMixed' | t }}</p>
+  }
+
+  <div class="step-actions">
+    <button type="button" class="btn btn-secondary" (click)="back()">
+      {{ 'common.back' | t }}
+    </button>
+  </div>
+</div>

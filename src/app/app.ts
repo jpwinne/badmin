@@ -11,6 +11,7 @@ import { I18nService, Language, LANGUAGES } from './i18n/i18n.service';
 import { TranslatePipe } from './i18n/translate.pipe';
 import { ConfirmDialog } from './shared/confirm-dialog/confirm-dialog';
 import { CompetitionTypeStep } from './steps/competition-type-step/competition-type-step';
+import { FutureMatchStep } from './steps/future-match-step/future-match-step';
 import { LiveMatchStep } from './steps/live-match-step/live-match-step';
 import { MatchSetupStep } from './steps/match-setup-step/match-setup-step';
 import { MatchesCorrected } from './steps/matches-corrected/matches-corrected';
@@ -31,6 +32,7 @@ import { TeamSetupStep } from './steps/team-setup-step/team-setup-step';
     MatchesCorrected,
     PlayOrderStep,
     LiveMatchStep,
+    FutureMatchStep,
     ConfirmDialog,
     SwitchGameDialog,
     TranslatePipe,

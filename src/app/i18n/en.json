@@ -234,5 +234,16 @@
   "join.title": "Join couple",
   "join.hint": "Combine {label}'s remaining player with another incomplete couple.",
   "join.with": "Join with",
-  "join.join": "Join"
+  "join.join": "Join",
+
+  "future.title": "Match not started yet",
+  "future.start": "Starts on {time}",
+  "future.hidden": "The line-ups of a match are only shown once it has started. Until then you only see, per team on its own, which doubles that team can play at the same time.",
+  "future.tableHint": "Two doubles can be played at the same time when the team has no player in both.",
+  "future.parallel": "Parallel play",
+  "future.possibleFor": "Possible for {team}",
+  "future.yes": "possible",
+  "future.no": "not possible",
+  "future.unknown": "not known yet",
+  "future.noMixed": "No parallel play preview for a mixed competition."
 }

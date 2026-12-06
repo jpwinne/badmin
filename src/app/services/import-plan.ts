@@ -42,6 +42,8 @@ export interface ImportPlan {
   badman?: BadmanLink;
   /** Team players left out because their name, ranking or gender is unknown. */
   skippedPlayers: number;
+  /** Start time (ISO) of the encounter, null when unknown (future match preview). */
+  startTime: string | null;
 }
 
 export type EncounterStatusKind = 'planned' | 'partial' | 'played';
@@ -286,5 +288,6 @@ export function buildImportPlan(data: ImportData, e: ImportedEncounter): ImportP
     playedSlots: bothKnown ? setups.played : [],
     scores: bothKnown ? setups.scores : [],
     skippedPlayers,
+    startTime: e.date,
   };
 }

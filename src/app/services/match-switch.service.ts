@@ -5,6 +5,7 @@ import { fetchBadman, teamEncountersRequest } from './badman-api';
 import { BadmanRefreshService } from './badman-refresh.service';
 import { parseCompetitionData } from './competition-import';
 import { buildImportPlan, ImportPlan } from './import-plan';
+import { currentTime, isFutureStart } from './current-time';
 import { LeaderMatch } from './leader-matches.service';
 import { MatchStateService } from './match-state.service';
 import { ParkedMatchesService } from './parked-matches.service';
@@ -118,8 +119,12 @@ export class MatchSwitchService {
 
 class NotFound extends Error {}
 
-/** S1.5: where an opened match continues: its live play, its overview or its rosters. */
+/**
+ * S1.5: where an opened match continues: its preview (not started yet), its
+ * live play, its overview or its rosters.
+ */
 export function resumeStep(s: MatchState): WizardStep {
+  if (isFutureStart(s.startTime, currentTime())) return 10;
   if (s.live.actions.length > 0) return 9;
   if (s.homeTeam.setup.completed && s.awayTeam.setup.completed) return 6;
   return 2;

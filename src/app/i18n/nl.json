@@ -234,5 +234,16 @@
   "join.title": "Koppel samenvoegen",
   "join.hint": "Voeg de overgebleven speler van {label} samen met een ander onvolledig koppel.",
   "join.with": "Samenvoegen met",
-  "join.join": "Samenvoegen"
+  "join.join": "Samenvoegen",
+
+  "future.title": "Ontmoeting nog niet begonnen",
+  "future.start": "Begint op {time}",
+  "future.hidden": "De opstellingen van een ontmoeting worden pas getoond als ze begonnen is. Tot dan zie je enkel, per ploeg apart, welke dubbels die ploeg tegelijk kan spelen.",
+  "future.tableHint": "Twee dubbels kunnen tegelijk gespeeld worden als de ploeg geen speler in allebei heeft.",
+  "future.parallel": "Tegelijk spelen",
+  "future.possibleFor": "Mogelijk voor {team}",
+  "future.yes": "mogelijk",
+  "future.no": "niet mogelijk",
+  "future.unknown": "nog niet gekend",
+  "future.noMixed": "Geen voorbeeld van tegelijk spelen voor een gemengde competitie."
 }

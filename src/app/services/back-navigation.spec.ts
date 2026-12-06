@@ -15,6 +15,10 @@ describe('previousStep', () => {
     expect(previousStep(9)).toBe(8);
   });
 
+  it('goes from the future match preview back to S1', () => {
+    expect(previousStep(10)).toBe(1);
+  });
+
   it('goes from the play order (S7) to the overview (S6), like its Back button', () => {
     expect(previousStep(8)).toBe(6);
   });

@@ -138,9 +138,10 @@ export interface LiveSnapshot {
 /**
  * The overall wizard step. 1-6 map to README S1-S6; 7 is the S6.2 "corrected
  * match" screen; 8 is S7 "started match" (proposed play order); 9 is S8
- * "play the entire competition".
+ * "play the entire competition"; 10 is the future match preview (an imported
+ * match that has not started yet: its line-ups are never shown).
  */
-export type WizardStep = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+export type WizardStep = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 
 /**
  * S1.3: the set scores of an imported game, only to show them (the app keeps
@@ -170,4 +171,9 @@ export interface MatchState {
   scores: MatchScore[];
   /** S1.4: set when the match was imported from badman.app. */
   badman: BadmanLink | null;
+  /**
+   * Start time (ISO) of an imported encounter, else null. Before this time the
+   * match only shows the future match preview (step 10), never the line-ups.
+   */
+  startTime: string | null;
 }

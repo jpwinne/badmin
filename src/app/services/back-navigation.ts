@@ -12,6 +12,9 @@ export function previousStep(step: WizardStep): WizardStep | null {
     case 8:
       // S7 Back always returns to the S6 overview, also when S6.2 was skipped.
       return 6;
+    case 10:
+      // The future match preview: Back returns to S1.
+      return 1;
     default:
       return (step - 1) as WizardStep;
   }

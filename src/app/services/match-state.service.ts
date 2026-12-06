@@ -17,6 +17,7 @@ import { emptySetup } from './empty-setup';
 import type { ImportPlan, ImportSide } from './import-plan';
 import { buildStartMatches, replayLive } from './live-replay';
 import { correctedAwaySetup } from './match-verification';
+import { currentTime, isFutureStart } from './current-time';
 
 const STORAGE_KEY = 'badmin-match-state';
 
@@ -97,8 +98,9 @@ function importedTeam(side: ImportSide): TeamState {
  * and the user lands on the overview (S6); when games were already played, the
  * live match starts right away with those games marked as played (S8). The
  * S6.1 correction is not applied: the line-ups are what was actually played.
+ * A match that has not started yet at `now` only shows its preview (step 10).
  */
-function importedState(plan: ImportPlan): MatchState {
+function importedState(plan: ImportPlan, now: Date): MatchState {
   const homeTeam = importedTeam(plan.home);
   const awayTeam = importedTeam(plan.away);
   const s: MatchState = {
@@ -109,7 +111,11 @@ function importedState(plan: ImportPlan): MatchState {
     live: emptyLive(),
     scores: plan.scores,
     badman: plan.badman ?? null,
+    startTime: plan.startTime,
   };
+  if (isFutureStart(s.startTime, now)) {
+    return { ...s, step: 10 };
+  }
   if (!plan.home.setup || !plan.away.setup) {
     return s;
   }
@@ -133,7 +139,16 @@ function defaultState(): MatchState {
     live: emptyLive(),
     scores: [],
     badman: null,
+    startTime: null,
   };
+}
+
+/**
+ * The step to show: while the match has not started yet, every step after S1
+ * shows the future match preview (step 10) instead, so its line-ups stay hidden.
+ */
+export function visibleStep(s: MatchState, now: Date): WizardStep {
+  return s.step > 1 && isFutureStart(s.startTime, now) ? 10 : s.step;
 }
 
 /**
@@ -145,7 +160,8 @@ export class MatchStateService {
   private readonly stateSignal = signal<MatchState>(this.load());
 
   readonly state = this.stateSignal.asReadonly();
-  readonly step = computed(() => this.stateSignal().step);
+  /** The step on screen: a match that has not started yet only shows its preview (step 10). */
+  readonly step = computed(() => visibleStep(this.stateSignal(), currentTime()));
   readonly competitionType = computed(() => this.stateSignal().competitionType);
   readonly homeTeam = computed(() => this.stateSignal().homeTeam);
   readonly awayTeam = computed(() => this.stateSignal().awayTeam);
@@ -210,6 +226,7 @@ export class MatchStateService {
           live: emptyLive(),
           scores: [],
           badman: null,
+          startTime: null,
         };
       }),
     );
@@ -220,7 +237,7 @@ export class MatchStateService {
    * `importedState`). With a match in play, the user must first confirm erasing it.
    */
   importMatch(plan: ImportPlan): void {
-    this.guardSetupChange(() => this.stateSignal.set(importedState(plan)));
+    this.guardSetupChange(() => this.stateSignal.set(importedState(plan, currentTime())));
   }
 
   /**
@@ -242,7 +259,9 @@ export class MatchStateService {
         (ref) => !played.some((m) => m.category === ref.category && m.index === ref.index),
       );
       added = newPlays.length;
-      if (!added) return { ...s, scores: plan.scores };
+      // A rescheduled match gets its new start time.
+      const startTime = plan.startTime ?? s.startTime;
+      if (!added) return { ...s, scores: plan.scores, startTime };
       const actions = [
         ...live.actions,
         ...newPlays.map((ref) => ({ type: 'play' as const, ...ref })),
@@ -250,6 +269,7 @@ export class MatchStateService {
       return {
         ...s,
         scores: plan.scores,
+        startTime,
         live: { ...live, actions },
         step: started ? s.step : 9,
       };
@@ -272,11 +292,14 @@ export class MatchStateService {
    */
   replaceWithImport(plan: ImportPlan): void {
     this.pendingSetupChanges.set([]);
-    this.stateSignal.set(importedState(plan));
+    this.stateSignal.set(importedState(plan, currentTime()));
   }
 
   continueFromStep1(): void {
-    this.stateSignal.update((s) => (s.competitionType ? { ...s, step: 2 } : s));
+    // A match that has not started yet only shows its preview (step 10).
+    this.stateSignal.update((s) =>
+      s.competitionType ? { ...s, step: isFutureStart(s.startTime, currentTime()) ? 10 : 2 } : s,
+    );
   }
 
   /** Jumps back to any earlier, already visited step without discarding data (undo navigation). */

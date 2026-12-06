@@ -37,7 +37,7 @@
 
 <app-switch-game-dialog [open]="switchOpen()" (closed)="switchOpen.set(false)" />
 
-<main class="main" [class.main--match-screens]="step() >= 6">
+<main class="main" [class.main--match-screens]="step() >= 6 && step() <= 9">
   @if (showRefresh()) {
     <div class="score-bar">
       <!-- S1.4: new scores and played matches from badman.app; other actions stay -->
@@ -93,6 +93,10 @@
       }
       @case (9) {
         <app-live-match-step />
+      }
+      @case (10) {
+        <!-- A match that has not started yet: never its line-ups, only the parallel play preview -->
+        <app-future-match-step />
       }
     }
   }
