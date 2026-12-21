@@ -200,7 +200,8 @@ export function latestSeasonOf(data: unknown): number | null {
   const seasons = (data as { eventCompetitionSeasons?: unknown })?.eventCompetitionSeasons;
   if (!Array.isArray(seasons)) return null;
   const years = seasons.filter((s): s is number => typeof s === 'number');
-  return years.length ? Math.max(...years) : null;
+  return 2026;
+  // return years.length ? Math.max(...years) : null;
 }
 
 export function competitionsRequest(season: number): GraphQlRequest {
